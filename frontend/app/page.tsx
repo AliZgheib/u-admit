@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { analyzePages, getSamples, saveDecision } from "@/lib/api";
+import { analyzePages, getSamples, saveDecision, uploadProfile } from "@/lib/api";
 import type { Analysis, Sample, Status } from "@/lib/types";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" } as Record<string, string>)[c]);
@@ -28,7 +28,11 @@ export default function Page() {
   const [samples, setSamples] = useState<Sample[]>([]);
   const [current, setCurrent] = useState("A");
   const [pasteMode, setPasteMode] = useState(false);
+  const [uploadMode, setUploadMode] = useState(false);
   const [pasted, setPasted] = useState("");
+  const [uploadedFileName, setUploadedFileName] = useState("");
+  const [uploadMessage, setUploadMessage] = useState("");
+  const [uploading, setUploading] = useState(false);
   const [pages, setPages] = useState<string[]>([]);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [overview, setOverview] = useState<Record<string, Analysis["summary"]>>({});
@@ -55,10 +59,10 @@ export default function Page() {
   }, []);
 
   useEffect(() => {
-    if (pasteMode) return;
+    if (pasteMode || uploadMode) return;
     const s = samples.find((x) => x.id === current);
     if (s) load(s.pages);
-  }, [samples, current, pasteMode]);
+  }, [samples, current, pasteMode, uploadMode]);
 
   async function load(p: string[]) {
     setPages(p); setVerdicts({}); setSaved(""); setDecision(""); setNote(""); setAnalysis(null);
@@ -70,9 +74,30 @@ export default function Page() {
     if (p.length) load(p);
   }
 
+  async function handleProfileUpload(file: File) {
+    setUploading(true);
+    setUploadMessage("");
+    try {
+      const result = await uploadProfile(file);
+      setUploadedFileName(result.fileName);
+      setUploadMessage(`Loaded ${result.fileName} (${result.sheetCount} sheet${result.sheetCount === 1 ? "" : "s"}).`);
+      await load(result.pages);
+    } catch (error) {
+      setUploadedFileName("");
+      setUploadMessage(error instanceof Error ? error.message : "The profile could not be uploaded.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
   async function save() {
     if (!decision) return setSaved("Choose a decision first.");
-    const body = { source: pasteMode ? "pasted" : `student ${current}`, decision, note, verdicts };
+    const source = uploadMode
+      ? `uploaded: ${uploadedFileName || "student profile"}`
+      : pasteMode
+        ? "pasted"
+        : `student ${current}`;
+    const body = { source, decision, note, verdicts };
     const r = await saveDecision(body);
     setSaved(`Decision saved (${r.total} logged).`);
   }
@@ -119,16 +144,20 @@ export default function Page() {
             const o = overview[s.id];
             const worst = !o ? "#c3cbd8" : o.missing + o.concern === 0 ? COLOR.met : o.concern + o.missing >= 4 ? COLOR.concern : COLOR.missing;
             return (
-              <button key={s.id} className={`tab ${!pasteMode && current === s.id ? "on" : ""}`}
-                onClick={() => { setPasteMode(false); setCurrent(s.id); }}>
+              <button key={s.id} className={`tab ${!pasteMode && !uploadMode && current === s.id ? "on" : ""}`}
+                onClick={() => { setPasteMode(false); setUploadMode(false); setCurrent(s.id); }}>
                 <span className="dot" style={{ background: worst }} />
                 <span><span className="name">{s.title.replace(/ \(.*\)/, "")}</span><br /><span className="sub">{s.title.match(/\((.*)\)/)?.[1]}</span></span>
               </button>
             );
           })}
-          <button className={`tab ${pasteMode ? "on" : ""}`} onClick={() => setPasteMode(true)}>
+          <button className={`tab ${pasteMode ? "on" : ""}`} onClick={() => { setPasteMode(true); setUploadMode(false); }}>
             <span className="dot" style={{ background: "#c3cbd8" }} />
             <span><span className="name">Paste an application</span><br /><span className="sub">your own text</span></span>
+          </button>
+          <button className={`tab ${uploadMode ? "on" : ""}`} onClick={() => { setUploadMode(true); setPasteMode(false); }}>
+            <span className="dot" style={{ background: "#c3cbd8" }} />
+            <span><span className="name">Upload student profile</span><br /><span className="sub">CSV or Excel</span></span>
           </button>
         </div>
 
@@ -137,6 +166,26 @@ export default function Page() {
             <p>Paste the application text. Put a line with --- between pages. It is analyzed in memory and not stored.</p>
             <textarea value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder={"Page 1 text...\n---\nPage 2 text..."} />
             <button className="go" onClick={analyzePasted}>Analyze</button>
+          </div>
+        )}
+
+        {uploadMode && (
+          <div className="panel upload" style={{ marginTop: 14 }}>
+            <p>Upload a student profile in CSV or Excel format. The file is converted to pages and analyzed in memory.</p>
+            <label className="upload-control">
+              <span>Choose CSV or Excel file</span>
+              <input
+                type="file"
+                accept=".csv,.xlsx,.xls,text/csv"
+                disabled={uploading}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void handleProfileUpload(file);
+                  event.target.value = "";
+                }}
+              />
+            </label>
+            {uploadMessage && <p className="upload-message">{uploadMessage}</p>}
           </div>
         )}
 

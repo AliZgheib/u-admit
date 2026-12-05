@@ -38,6 +38,7 @@ The frontend reads the API address from `NEXT_PUBLIC_API_URL` (default `http://l
 | GET | `/api/health` | Health check |
 | GET | `/api/samples` | The three invented applications |
 | POST | `/api/analyze` | Body `{ pages: string[] }`. Returns the analysis. Nothing is stored |
+| POST | `/api/upload-profile` | Multipart CSV or Excel profile. Returns converted pages for analysis. Nothing is stored |
 | GET, POST | `/api/decision` | Reads or appends the reviewer's decision and Yes/No answers to `backend/data/decisions.json`. Never stores application text |
 
 ## Where things are

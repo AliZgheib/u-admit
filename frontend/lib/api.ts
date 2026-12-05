@@ -22,3 +22,21 @@ export const saveDecision = (entry: {
   note: string;
   verdicts: Record<string, "agree" | "disagree" | undefined>;
 }) => request<{ saved: boolean; total: number }>("/api/decision", post(entry));
+
+export const uploadProfile = async (file: File): Promise<{
+  fileName: string;
+  sheetCount: number;
+  pages: string[];
+}> => {
+  const form = new FormData();
+  form.append("profile", file);
+  const res = await fetch(`${BASE}/api/upload-profile`, {
+    method: "POST",
+    body: form,
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null) as { error?: string } | null;
+    throw new Error(body?.error || `Profile upload failed (${res.status})`);
+  }
+  return res.json();
+};
