@@ -1,0 +1,62 @@
+import express from "express";
+import cors from "cors";
+import fs from "node:fs";
+import path from "node:path";
+import { analyze } from "./lib/analyzer.js";
+import { SAMPLES } from "./data/samples.js";
+
+const app = express();
+const PORT = Number(process.env.PORT) || 4000;
+const ORIGIN = process.env.FRONTEND_ORIGIN || "http://localhost:3000";
+const DECISIONS_FILE = path.join(process.cwd(), "data", "decisions.json");
+
+app.use(cors({ origin: ORIGIN }));
+app.use(express.json({ limit: "5mb" }));
+
+const loadDecisions = (): unknown[] => {
+  try {
+    return JSON.parse(fs.readFileSync(DECISIONS_FILE, "utf8"));
+  } catch {
+    return [];
+  }
+};
+
+app.get("/api/health", (_req, res) => {
+  res.json({ ok: true, name: "UAdmit API" });
+});
+
+app.get("/api/samples", (_req, res) => {
+  res.json(SAMPLES);
+});
+
+// Nothing is stored. The application text is analyzed in memory only.
+app.post("/api/analyze", (req, res) => {
+  const pages: unknown = req.body?.pages;
+  if (!Array.isArray(pages) || pages.some((p) => typeof p !== "string")) {
+    res.status(400).json({ error: "pages must be an array of strings" });
+    return;
+  }
+  res.json(analyze(pages as string[]));
+});
+
+app.get("/api/decision", (_req, res) => {
+  res.json(loadDecisions());
+});
+
+// Stores only the reviewer's decision, note and Yes/No answers. Never the application text.
+app.post("/api/decision", (req, res) => {
+  const { source, decision, note, verdicts } = req.body ?? {};
+  if (typeof decision !== "string" || !decision) {
+    res.status(400).json({ error: "decision is required" });
+    return;
+  }
+  const log = loadDecisions();
+  log.push({ at: new Date().toISOString(), source, decision, note, verdicts });
+  fs.mkdirSync(path.dirname(DECISIONS_FILE), { recursive: true });
+  fs.writeFileSync(DECISIONS_FILE, JSON.stringify(log, null, 2));
+  res.json({ saved: true, total: log.length });
+});
+
+app.listen(PORT, () => {
+  console.log(`UAdmit API listening on http://localhost:${PORT}`);
+});
