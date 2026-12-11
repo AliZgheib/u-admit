@@ -95,7 +95,47 @@ flowchart LR
 
 The textarea text is divided into pages in [frontend/app/page.tsx](frontend/app/page.tsx). Pasted text is sent for analysis only and is not persisted.
 
-### 3. Backend Analysis Flow
+### 3. Uploaded Student Profile Flow
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant P as page.tsx
+    participant A as api.ts
+    participant S as Express
+    participant X as XLSX Parser
+    participant R as analyzer.ts
+
+    U->>P: Select Upload student profile
+    U->>P: Choose CSV or Excel file
+    P->>A: uploadProfile(file)
+    A->>S: POST multipart /api/upload-profile
+    S->>S: Multer validates size and extension
+    S->>X: Read workbook or CSV
+    X-->>S: Sheets and rows
+    S-->>A: fileName, sheetCount, pages
+    A-->>P: Converted page array
+    P->>A: analyzePages(pages)
+    A->>S: POST /api/analyze
+    S->>R: analyze(pages)
+    R-->>S: Summary and requirement results
+    S-->>A: Analysis JSON
+    A-->>P: Render application and findings
+```
+
+The upload mode accepts `.csv`, `.xls`, and `.xlsx` files. Multer receives the file in memory, [backend/src/server.ts](backend/src/server.ts) reads it with the XLSX library, and every worksheet becomes one application page.
+
+Each worksheet is converted from table rows into pipe-separated text lines:
+
+```text
+SheetName
+column value | column value
+column value | column value
+```
+
+The converted pages are then passed through the existing `POST /api/analyze` flow. The file buffer and converted text are not stored in the decision log or on disk.
+
+### 4. Backend Analysis Flow
 
 ```mermaid
 flowchart TD
@@ -138,7 +178,7 @@ Each requirement result contains:
 - `value`: extracted value
 - `passages`: page number and evidence sentence
 
-### 4. Reviewer Decision Flow
+### 5. Reviewer Decision Flow
 
 ```mermaid
 flowchart LR
@@ -158,18 +198,18 @@ flowchart LR
 The backend stores only:
 
 - Timestamp
-- Application source ID or `pasted`
+- Application source ID, `pasted`, or `uploaded: <file name>`
 - Reviewer decision
 - Optional note
 - Yes/No verdicts
 
-It does not store pasted application text or sample page contents.
+It does not store uploaded file contents, pasted application text, or sample page contents.
 
 ## Frontend Layers
 
 - [frontend/app/layout.tsx](frontend/app/layout.tsx): root HTML structure and application metadata
-- [frontend/app/page.tsx](frontend/app/page.tsx): main screen, React state, sample/paste selection, evidence rendering, and reviewer controls
-- [frontend/lib/api.ts](frontend/lib/api.ts): HTTP wrapper for backend endpoints
+- [frontend/app/page.tsx](frontend/app/page.tsx): main screen, React state, sample/paste/upload selection, evidence rendering, and reviewer controls
+- [frontend/lib/api.ts](frontend/lib/api.ts): HTTP wrapper for backend endpoints, including multipart profile upload
 - [frontend/lib/types.ts](frontend/lib/types.ts): frontend mirrors of backend response models
 - [frontend/app/globals.css](frontend/app/globals.css): visual layout and status colors
 - [frontend/next.config.ts](frontend/next.config.ts): Next.js configuration
@@ -184,6 +224,13 @@ The frontend reads `NEXT_PUBLIC_API_URL`, defaulting to `http://localhost:4000`.
 - [backend/src/lib/analyzer.ts](backend/src/lib/analyzer.ts): rule-based application evaluation
 - [backend/src/data/samples.ts](backend/src/data/samples.ts): three invented applicant packages
 
+The backend upload layer uses:
+
+- `multer`: multipart form parsing and in-memory file storage
+- `xlsx`: CSV and Excel workbook parsing
+- A 5 MB upload limit
+- Allowed extensions: `.csv`, `.xls`, and `.xlsx`
+
 The backend reads `FRONTEND_ORIGIN`, defaulting to `http://localhost:3000`, and uses it for CORS.
 
 ## API Contracts
@@ -193,6 +240,7 @@ The backend reads `FRONTEND_ORIGIN`, defaulting to `http://localhost:3000`, and 
 | `GET /api/health`    | Confirms server availability                      | `{ ok, name }`     |
 | `GET /api/samples`   | Returns the three demo applications               | `Sample[]`         |
 | `POST /api/analyze`  | Validates `pages: string[]` and runs the analyzer | `Analysis`         |
+| `POST /api/upload-profile` | Uploads one CSV or Excel profile in memory | `{ fileName, sheetCount, pages }` |
 | `GET /api/decision`  | Reads saved reviewer decisions                    | `unknown[]`        |
 | `POST /api/decision` | Appends reviewer decision metadata                | `{ saved, total }` |
 
@@ -205,6 +253,7 @@ Next.js page
     |       |
     |       +--> sample selection
     |       +--> pasted text
+    |       +--> uploaded CSV or Excel profile
     |       +--> analysis results
     |       +--> reviewer verdicts and decision
     |
@@ -212,6 +261,7 @@ Next.js page
             |
             +--> GET /api/samples
             +--> POST /api/analyze
+            +--> POST /api/upload-profile
             +--> GET /api/decision
             +--> POST /api/decision
                     |
@@ -219,6 +269,7 @@ Next.js page
                 Express server
                     |
                     +--> rule-based analyzer
+                    +--> multer and XLSX file conversion
                     +--> requirement definitions
                     +--> sample data
                     +--> decisions.json
