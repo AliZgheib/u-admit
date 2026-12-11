@@ -1,0 +1,296 @@
+"use client";
+
+import { useParams } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import Shell from "@/components/Shell";
+import { json, useApi } from "@/lib/api";
+import {
+  DOC_LABELS,
+  DOC_TYPES,
+  OUTCOMES,
+  OUTCOME_LABELS,
+  type ApplicationRow,
+  type Course,
+  type DecisionRow,
+  type EnglishResult,
+  type EvaluationRow,
+  type Facts,
+  type Outcome,
+  type TestKey,
+} from "@/lib/types";
+
+const num = (v: string): number | undefined => (v.trim() === "" || Number.isNaN(Number(v)) ? undefined : Number(v));
+const STATUS_TEXT = { met: "Appears met", concern: "May not be met", missing: "Not found" } as const;
+
+// "CSCI350, Data Structures, 78"  or  "CSCI250, Intro to Programming, W"
+function parseCourses(text: string): Course[] {
+  const out: Course[] = [];
+  for (const line of text.split("\n")) {
+    const parts = line.split(/[,\t;]/).map((p) => p.trim());
+    if (parts.length < 3 || !parts[0]) continue;
+    const raw = parts[parts.length - 1];
+    const title = parts.slice(1, -1).join(", ");
+    if (/^(w|aw|withdrawn)$/i.test(raw)) out.push({ code: parts[0], title, percent: null, status: "withdrawn" });
+    else {
+      const n = Number(raw.replace("%", ""));
+      if (!Number.isNaN(n)) out.push({ code: parts[0], title, percent: n, status: n < 60 ? "failed" : "completed" });
+    }
+  }
+  return out;
+}
+
+function Page_() {
+  const api = useApi();
+  const { id } = useParams<{ id: string }>();
+  const [app, setApp] = useState<ApplicationRow | null>(null);
+  const [facts, setFacts] = useState<Facts | null>(null);
+  const [evals, setEvals] = useState<EvaluationRow[]>([]);
+  const [decs, setDecs] = useState<DecisionRow[]>([]);
+  const [scales, setScales] = useState<{ id: string; name: string }[]>([]);
+  const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [paste, setPaste] = useState("");
+  const [verdicts, setVerdicts] = useState<Record<string, boolean>>({});
+  const [outcome, setOutcome] = useState<Outcome | "">("");
+  const [note, setNote] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const [d, s] = await Promise.all([
+        api<{ application: ApplicationRow; evaluations: EvaluationRow[]; decisions: DecisionRow[] }>(`/applications/${id}`),
+        api<{ id: string; name: string }[]>("/grading-scales"),
+      ]);
+      setApp(d.application);
+      setFacts(d.application.facts);
+      setEvals(d.evaluations);
+      setDecs(d.decisions);
+      setScales(s);
+    } catch (e) {
+      setMsg({ kind: "err", text: e instanceof Error ? e.message : "Failed to load" });
+    }
+  }, [api, id]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (!app || !facts) return msg ? <div className="msg err">{msg.text}</div> : <div className="empty">Loading...</div>;
+
+  const set = (patch: Partial<Facts>) => setFacts({ ...facts, ...patch });
+  const tr = facts.transcript ?? { gradingScaleId: scales[0]?.id ?? "liu", courses: [] };
+  const letters = (k: "academic" | "professional") => facts.letters.filter((l) => l.kind === k).length;
+  const setLetters = (k: "academic" | "professional", n: number) =>
+    set({ letters: [...facts.letters.filter((l) => l.kind !== k), ...Array.from({ length: Math.max(0, n) }, () => ({ kind: k }))] });
+
+  async function saveFacts(): Promise<boolean> {
+    try {
+      await api(`/applications/${id}/facts`, json("PUT", facts));
+      return true;
+    } catch (e) {
+      setMsg({ kind: "err", text: e instanceof Error ? e.message : "Could not save" });
+      return false;
+    }
+  }
+  async function run(action: () => Promise<void>, ok: string) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await action();
+      setMsg({ kind: "ok", text: ok });
+    } catch (e) {
+      setMsg({ kind: "err", text: e instanceof Error ? e.message : "Something went wrong" });
+    } finally {
+      setBusy(false);
+    }
+  }
+  const save = () => run(async () => { if (!(await saveFacts())) throw new Error("Not saved"); await load(); }, "Saved.");
+  const evaluate = () =>
+    run(async () => {
+      if (!(await saveFacts())) throw new Error("Not saved");
+      await api(`/applications/${id}/evaluate`, { method: "POST" });
+      setVerdicts({});
+      await load();
+    }, "Evaluated with the current settings.");
+
+  const latest = evals[0];
+  async function answer(ruleId: string, agreed: boolean) {
+    if (!latest) return;
+    setVerdicts((v) => ({ ...v, [ruleId]: agreed }));
+    try {
+      await api(`/evaluations/${latest.id}/feedback`, json("POST", { ruleId, agreed }));
+    } catch (e) {
+      setMsg({ kind: "err", text: e instanceof Error ? e.message : "Could not save answer" });
+    }
+  }
+  const decide = () =>
+    run(async () => {
+      if (!outcome) throw new Error("Choose a decision first.");
+      await api(`/applications/${id}/decision`, json("POST", { outcome, note: note || undefined, evaluationId: latest?.id }));
+      setNote("");
+      await load();
+    }, "Decision recorded.");
+
+  const setEnglish = (i: number, patch: Partial<EnglishResult>) => set({ english: facts.english.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
+  const setBand = (i: number, k: "listening" | "reading" | "writing" | "speaking", v: string) =>
+    setEnglish(i, { bands: { listening: 0, reading: 0, writing: 0, speaking: 0, ...facts.english[i].bands, [k]: num(v) ?? 0 } });
+  const setCourse = (i: number, patch: Partial<Course>) => set({ transcript: { ...tr, courses: tr.courses.map((c, j) => (j === i ? { ...c, ...patch } : c)) } });
+
+  return (
+    <>
+      <h1>{app.applicantName}</h1>
+      <p className="sub">{app.intake ? `${app.intake} · ` : ""}Enter what the documents say, then evaluate. Only the facts you confirm here are used.</p>
+      {msg && <div className={`msg ${msg.kind}`}>{msg.text}</div>}
+
+      <div className="grid2" style={{ gridTemplateColumns: "minmax(0,1.1fr) minmax(0,1fr)", alignItems: "start" }}>
+        <div>
+          <div className="panel">
+            <header><h2>Documents received</h2></header>
+            <div className="body grid2">
+              {DOC_TYPES.map((t) => (
+                <label className="inline" key={t}>
+                  <input type="checkbox" checked={facts.documents.includes(t)}
+                    onChange={(e) => set({ documents: e.target.checked ? [...facts.documents, t] : facts.documents.filter((x) => x !== t) })} />
+                  {DOC_LABELS[t]}
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="panel">
+            <header><h2>Degree</h2></header>
+            <div className="body row">
+              <div><label>Degree</label><input value={facts.degree?.title ?? ""} onChange={(e) => set({ degree: { programYears: 4, field: "", ...facts.degree, title: e.target.value } })} placeholder="Bachelor of Science" /></div>
+              <div><label>Field</label><input value={facts.degree?.field ?? ""} onChange={(e) => set({ degree: { programYears: 4, title: "", ...facts.degree, field: e.target.value } })} placeholder="Computer Science" /></div>
+              <div><label>Program years</label><input type="number" value={facts.degree?.programYears ?? ""} onChange={(e) => set({ degree: { title: "", field: "", ...facts.degree, programYears: num(e.target.value) ?? 4 } })} /></div>
+              <div><label>Years stated in recognition letter</label><input type="number" value={facts.degree?.recognizedYears ?? ""} onChange={(e) => set({ degree: { title: "", field: "", programYears: 4, ...facts.degree, recognizedYears: num(e.target.value) } })} placeholder="optional" /></div>
+            </div>
+          </div>
+
+          <div className="panel">
+            <header><h2>Transcript</h2></header>
+            <div className="body">
+              <div className="row">
+                <div><label>Grading scale</label>
+                  <select value={tr.gradingScaleId} onChange={(e) => set({ transcript: { ...tr, gradingScaleId: e.target.value } })}>
+                    {scales.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select></div>
+                <div><label>Cumulative GPA</label><input type="number" step="0.01" value={tr.cumulativeGpa ?? ""} onChange={(e) => set({ transcript: { ...tr, cumulativeGpa: num(e.target.value) } })} /></div>
+              </div>
+              <table style={{ marginTop: 12 }}>
+                <thead><tr><th>Code</th><th>Title</th><th>Grade %</th><th>Status</th><th /></tr></thead>
+                <tbody>
+                  {tr.courses.map((c, i) => (
+                    <tr key={i}>
+                      <td><input value={c.code} onChange={(e) => setCourse(i, { code: e.target.value })} /></td>
+                      <td><input value={c.title} onChange={(e) => setCourse(i, { title: e.target.value })} /></td>
+                      <td><input type="number" value={c.percent ?? ""} onChange={(e) => setCourse(i, { percent: num(e.target.value) ?? null })} /></td>
+                      <td><select value={c.status} onChange={(e) => setCourse(i, { status: e.target.value as Course["status"] })}>
+                        <option value="completed">completed</option><option value="failed">failed</option><option value="withdrawn">withdrawn</option><option value="in_progress">in progress</option></select></td>
+                      <td><button className="btn small" onClick={() => set({ transcript: { ...tr, courses: tr.courses.filter((_, j) => j !== i) } })}>Remove</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="row" style={{ marginTop: 10 }}>
+                <div className="fit"><button className="btn small" onClick={() => set({ transcript: { ...tr, courses: [...tr.courses, { code: "", title: "", percent: null, status: "completed" }] } })}>Add course</button></div>
+              </div>
+              <div className="field" style={{ marginTop: 12 }}>
+                <label>Or paste courses, one per line, in the order they appear: code, title, grade (use W for withdrawn)</label>
+                <textarea rows={4} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={"CSCI350, Data Structures, 78\nCSCI250, Introduction to Programming, W"} />
+                <button className="btn small" style={{ marginTop: 6 }} onClick={() => { set({ transcript: { ...tr, courses: [...tr.courses, ...parseCourses(paste)] } }); setPaste(""); }}>Add pasted courses</button>
+              </div>
+            </div>
+          </div>
+
+          <div className="panel">
+            <header><h2>English test results</h2>
+              <button className="btn small" onClick={() => set({ english: [...facts.english, { test: "ielts", overall: 0, testDate: "" }] })}>Add result</button></header>
+            <div className="body">
+              {facts.english.length === 0 && <p className="hint">No result entered.</p>}
+              {facts.english.map((r, i) => (
+                <div className="row" key={i} style={{ marginBottom: 10 }}>
+                  <div><label>Test</label><select value={r.test} onChange={(e) => setEnglish(i, { test: e.target.value as TestKey })}><option value="ielts">IELTS</option><option value="toefl">TOEFL</option><option value="duolingo">Duolingo</option></select></div>
+                  <div><label>Overall</label><input type="number" step="0.5" value={r.overall || ""} onChange={(e) => setEnglish(i, { overall: num(e.target.value) ?? 0 })} /></div>
+                  {(["listening", "reading", "writing", "speaking"] as const).map((k) => (
+                    <div key={k}><label>{k}</label><input type="number" step="0.5" value={r.bands?.[k] ?? ""} onChange={(e) => setBand(i, k, e.target.value)} /></div>
+                  ))}
+                  <div><label>Test date</label><input type="date" value={r.testDate} onChange={(e) => setEnglish(i, { testDate: e.target.value })} /></div>
+                  <div className="fit"><button className="btn small" onClick={() => set({ english: facts.english.filter((_, j) => j !== i) })}>Remove</button></div>
+                </div>
+              ))}
+              <p className="hint">Leave the four parts empty for a test that does not report them.</p>
+            </div>
+          </div>
+
+          <div className="panel">
+            <header><h2>Statement and reference letters</h2></header>
+            <div className="body row">
+              <div><label>Statement word count</label><input type="number" value={facts.statement?.wordCount ?? ""} onChange={(e) => { const n = num(e.target.value); set({ statement: n === undefined ? undefined : { wordCount: n } }); }} /></div>
+              <div><label>Academic letters</label><input type="number" min={0} value={letters("academic")} onChange={(e) => setLetters("academic", num(e.target.value) ?? 0)} /></div>
+              <div><label>Professional letters</label><input type="number" min={0} value={letters("professional")} onChange={(e) => setLetters("professional", num(e.target.value) ?? 0)} /></div>
+            </div>
+          </div>
+
+          <div className="row">
+            <div className="fit"><button className="btn" disabled={busy} onClick={save}>Save facts</button></div>
+            <div className="fit"><button className="btn primary" disabled={busy} onClick={evaluate}>Save and evaluate</button></div>
+          </div>
+        </div>
+
+        <div>
+          <div className="panel">
+            <header><h2>What the tool found</h2>{latest && <span className="hint">{new Date(latest.createdAt).toLocaleString()} · settings v{latest.programVersion}</span>}</header>
+            <div className="body">
+              {!latest ? <p className="hint">Not evaluated yet. Fill in the facts and choose Save and evaluate.</p> : latest.result.results.map((r) => (
+                <div className={`card ${r.status}`} key={r.id}>
+                  <div className="top"><h3>{r.label}{!r.required && " (optional)"}</h3><span className={`pill ${r.status}`}>{STATUS_TEXT[r.status]}</span></div>
+                  <div className="rule">{r.rule}</div>
+                  <div className="val">Found: <b>{r.value}</b></div>
+                  {r.notes.length > 0 && <ul>{r.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
+                  <div className="verdict">Is the tool right?
+                    <button className={`btn small yes ${verdicts[r.id] === true ? "on" : ""}`} onClick={() => answer(r.id, true)}>Yes</button>
+                    <button className={`btn small no ${verdicts[r.id] === false ? "on" : ""}`} onClick={() => answer(r.id, false)}>No</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="panel">
+            <header><h2>Reviewer decision</h2></header>
+            <div className="body">
+              <p className="hint" style={{ marginTop: 0 }}>The tool does not decide. Choose the outcome and add a reason if you like.</p>
+              <div className="row" style={{ marginBottom: 10 }}>
+                {OUTCOMES.map((o) => <button key={o} className={`btn ${outcome === o ? "dark" : ""}`} onClick={() => setOutcome(o)}>{OUTCOME_LABELS[o]}</button>)}
+              </div>
+              <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Reason (optional)" />
+              <div style={{ marginTop: 10 }}><button className="btn primary" disabled={busy} onClick={decide}>Record decision</button></div>
+              {decs.length > 0 && (
+                <table style={{ marginTop: 14 }}>
+                  <thead><tr><th>Decision</th><th>Note</th><th>When</th></tr></thead>
+                  <tbody>{decs.map((d) => <tr key={d.id}><td>{OUTCOME_LABELS[d.outcome]}</td><td>{d.note}</td><td>{new Date(d.decidedAt).toLocaleString()}</td></tr>)}</tbody>
+                </table>
+              )}
+            </div>
+          </div>
+
+          {evals.length > 1 && (
+            <div className="panel">
+              <header><h2>Earlier evaluations</h2></header>
+              <table>
+                <thead><tr><th>When</th><th>Settings</th><th>Result</th></tr></thead>
+                <tbody>{evals.slice(1).map((e) => (
+                  <tr key={e.id}><td>{new Date(e.createdAt).toLocaleString()}</td><td>v{e.programVersion}</td>
+                    <td>{e.result.summary.met} met, {e.result.summary.concern} may not be met, {e.result.summary.missing} not found</td></tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+export default function Page() {
+  return <Shell><Page_ /></Shell>;
+}

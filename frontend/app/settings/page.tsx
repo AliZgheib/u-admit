@@ -1,0 +1,167 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Shell, { useMe } from "@/components/Shell";
+import { json, useApi } from "@/lib/api";
+import { DOC_LABELS, DOC_TYPES, type ProgramConfig, type Requirement, type TestKey } from "@/lib/types";
+
+interface ProgramRow { id: string; version: number; config: ProgramConfig; updatedAt: string }
+
+const num = (v: string): number => (v.trim() === "" || Number.isNaN(Number(v)) ? 0 : Number(v));
+const list = (v: string) => v.split(",").map((s) => s.trim()).filter(Boolean);
+const TESTS: { key: TestKey; label: string }[] = [
+  { key: "ielts", label: "IELTS" },
+  { key: "toefl", label: "TOEFL iBT" },
+  { key: "duolingo", label: "Duolingo" },
+];
+
+function Settings() {
+  const api = useApi();
+  const me = useMe();
+  const isAdmin = me?.role === "admin";
+  const [row, setRow] = useState<ProgramRow | null>(null);
+  const [cfg, setCfg] = useState<ProgramConfig | null>(null);
+  const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api<ProgramRow>("/program")
+      .then((r) => { setRow(r); setCfg(r.config); })
+      .catch((e) => setMsg({ kind: "err", text: e.message }));
+  }, [api]);
+
+  if (!cfg || !row) return msg ? <div className="msg err">{msg.text}</div> : <div className="empty">Loading...</div>;
+  const c = cfg;
+  const upd = (patch: Partial<ProgramConfig>) => setCfg({ ...c, ...patch });
+
+  async function save() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await api<ProgramRow>("/program", json("PUT", cfg));
+      setRow(r);
+      setCfg(r.config);
+      setMsg({ kind: "ok", text: `Saved as version ${r.version}. New evaluations use these settings. Earlier evaluations keep the settings they used.` });
+    } catch (e) {
+      setMsg({ kind: "err", text: e instanceof Error ? e.message : "Could not save" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <h1>Settings</h1>
+      <p className="sub">What the program asks for. Version {row.version}. {isAdmin ? "Changes apply to new evaluations." : "Only an admin can change these."}</p>
+      {msg && <div className={`msg ${msg.kind}`}>{msg.text}</div>}
+      <fieldset disabled={!isAdmin || busy} style={{ border: 0, padding: 0, margin: 0 }}>
+        <div className="panel">
+          <header><h2>Program</h2></header>
+          <div className="body"><label>Name</label><input value={c.programName} onChange={(e) => upd({ programName: e.target.value })} /></div>
+        </div>
+
+        <div className="panel">
+          <header><h2>Documents</h2></header>
+          <div className="body grid2">
+            {DOC_TYPES.map((t) => (
+              <div key={t}><label>{DOC_LABELS[t]}</label>
+                <select value={c.documents[t]} onChange={(e) => upd({ documents: { ...c.documents, [t]: e.target.value as Requirement } })}>
+                  <option value="required">Required</option><option value="optional">Optional</option><option value="off">Not asked for</option>
+                </select></div>
+            ))}
+          </div>
+        </div>
+
+        <div className="panel">
+          <header><h2>English tests</h2></header>
+          <div className="body">
+            <div className="field" style={{ maxWidth: 260 }}><label>Oldest accepted result (months)</label>
+              <input type="number" value={c.english.maxAgeMonths} onChange={(e) => upd({ english: { ...c.english, maxAgeMonths: num(e.target.value) } })} /></div>
+            <table>
+              <thead><tr><th>Test</th><th>Accepted</th><th>Minimum overall</th><th>Minimum for any single part</th></tr></thead>
+              <tbody>
+                {TESTS.map(({ key, label }) => {
+                  const t = c.english.tests[key];
+                  const setT = (patch: Partial<typeof t>) => upd({ english: { ...c.english, tests: { ...c.english.tests, [key]: { ...t, ...patch } } } });
+                  return (
+                    <tr key={key}>
+                      <td>{label}</td>
+                      <td><input type="checkbox" checked={t.enabled} onChange={(e) => setT({ enabled: e.target.checked })} /></td>
+                      <td><input type="number" step="0.5" value={t.minOverall} onChange={(e) => setT({ minOverall: num(e.target.value) })} /></td>
+                      <td><input type="number" step="0.5" value={t.minBand ?? ""} placeholder="no limit" onChange={(e) => setT({ minBand: e.target.value.trim() === "" ? null : num(e.target.value) })} /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <p className="hint">An applicant meets the requirement if any accepted test passes.</p>
+          </div>
+        </div>
+
+        <div className="panel">
+          <header><h2>Degree and grades</h2></header>
+          <div className="body">
+            <div className="row">
+              <div><label>Minimum degree length (years)</label><input type="number" value={c.degree.minYears} onChange={(e) => upd({ degree: { ...c.degree, minYears: num(e.target.value) } })} /></div>
+              <div><label>Minimum average (%)</label><input type="number" value={c.average.minPercent} onChange={(e) => upd({ average: { minPercent: num(e.target.value) } })} /></div>
+              <div><label>Grade threshold (%)</label><input type="number" value={c.csGrades.threshold} onChange={(e) => upd({ csGrades: { ...c.csGrades, threshold: num(e.target.value) } })} /></div>
+              <div><label>CS grades allowed below it</label><input type="number" value={c.csGrades.maxBelow} onChange={(e) => upd({ csGrades: { ...c.csGrades, maxBelow: num(e.target.value) } })} /></div>
+            </div>
+            <label className="inline" style={{ margin: "12px 0" }}>
+              <input type="checkbox" checked={c.degree.useRecognizedYears} onChange={(e) => upd({ degree: { ...c.degree, useRecognizedYears: e.target.checked } })} />
+              Use the degree length stated in a recognition letter when there is one
+            </label>
+            <div className="row">
+              <div><label>Which attempt counts for a retaken course</label>
+                <select value={c.csGrades.retakePolicy} onChange={(e) => upd({ csGrades: { ...c.csGrades, retakePolicy: e.target.value as ProgramConfig["csGrades"]["retakePolicy"] } })}>
+                  <option value="latest">Latest attempt</option><option value="best">Best attempt</option><option value="all">Every attempt</option></select></div>
+              <div><label>Computer science course code prefixes (comma separated)</label><input value={c.csGrades.csCodePrefixes.join(", ")} onChange={(e) => upd({ csGrades: { ...c.csGrades, csCodePrefixes: list(e.target.value) } })} /></div>
+            </div>
+            <div className="field" style={{ marginTop: 12 }}><label>Related fields (comma separated)</label>
+              <textarea rows={2} value={c.degree.relatedFields.join(", ")} onChange={(e) => upd({ degree: { ...c.degree, relatedFields: list(e.target.value) } })} /></div>
+          </div>
+        </div>
+
+        <div className="panel">
+          <header><h2>Core courses</h2>
+            <button className="btn small" onClick={() => upd({ coreCourses: { ...c.coreCourses, categories: [...c.coreCourses.categories, { id: `custom_${Date.now()}`, label: "New course", keywords: ["keyword"] }] } })}>Add category</button></header>
+          <div className="body">
+            <div className="row" style={{ marginBottom: 12 }}>
+              <div><label>Minimum grade (%)</label><input type="number" value={c.coreCourses.minPercent} onChange={(e) => upd({ coreCourses: { ...c.coreCourses, minPercent: num(e.target.value) } })} /></div>
+              <div><label>Categories that may have no matching course</label><input type="number" value={c.coreCourses.maxMissing} onChange={(e) => upd({ coreCourses: { ...c.coreCourses, maxMissing: num(e.target.value) } })} /></div>
+            </div>
+            <table>
+              <thead><tr><th>Category</th><th>Matches a course title containing (comma separated)</th><th /></tr></thead>
+              <tbody>
+                {c.coreCourses.categories.map((cat, i) => {
+                  const setCat = (patch: Partial<typeof cat>) => upd({ coreCourses: { ...c.coreCourses, categories: c.coreCourses.categories.map((x, j) => (j === i ? { ...x, ...patch } : x)) } });
+                  return (
+                    <tr key={cat.id}>
+                      <td><input value={cat.label} onChange={(e) => setCat({ label: e.target.value })} /></td>
+                      <td><input value={cat.keywords.join(", ")} onChange={(e) => setCat({ keywords: list(e.target.value) })} /></td>
+                      <td><button className="btn small" onClick={() => upd({ coreCourses: { ...c.coreCourses, categories: c.coreCourses.categories.filter((_, j) => j !== i) } })}>Remove</button></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="panel">
+          <header><h2>Letters and statement</h2></header>
+          <div className="body row">
+            <div><label>Minimum reference letters</label><input type="number" value={c.letters.minCount} onChange={(e) => upd({ letters: { ...c.letters, minCount: num(e.target.value) } })} /></div>
+            <div><label>Of which academic</label><input type="number" value={c.letters.minAcademic} onChange={(e) => upd({ letters: { ...c.letters, minAcademic: num(e.target.value) } })} /></div>
+            <div><label>Statement minimum words</label><input type="number" value={c.statement.minWords} onChange={(e) => upd({ statement: { minWords: num(e.target.value) } })} /></div>
+          </div>
+        </div>
+      </fieldset>
+      {isAdmin && <button className="btn primary" disabled={busy} onClick={save}>Save settings</button>}
+    </>
+  );
+}
+
+export default function Page() {
+  return <Shell><Settings /></Shell>;
+}

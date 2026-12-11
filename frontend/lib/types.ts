@@ -1,33 +1,137 @@
-export type Status = "met" | "concern" | "missing";
+// Shapes returned by the API. They mirror the backend; the backend is the source of truth.
 
-export interface Passage {
-  page: number;
-  sentence: string;
+export const DOC_TYPES = [
+  "transcript",
+  "degree_certificate",
+  "statement",
+  "english_test",
+  "reference_letter",
+  "resume",
+  "identity",
+  "recognition_letter",
+] as const;
+export type DocType = (typeof DOC_TYPES)[number];
+
+export const DOC_LABELS: Record<DocType, string> = {
+  transcript: "Transcript",
+  degree_certificate: "Degree certificate",
+  statement: "Statement of interest",
+  english_test: "English test result",
+  reference_letter: "Reference letters",
+  resume: "Resume",
+  identity: "Identity document",
+  recognition_letter: "Degree recognition letter",
+};
+
+export type Requirement = "required" | "optional" | "off";
+export type TestKey = "ielts" | "toefl" | "duolingo";
+
+export interface EnglishSetting {
+  enabled: boolean;
+  minOverall: number;
+  minBand: number | null;
 }
 
-export interface Requirement {
+export interface ProgramConfig {
+  programName: string;
+  documents: Record<DocType, Requirement>;
+  degree: { minYears: number; useRecognizedYears: boolean; relatedFields: string[] };
+  average: { minPercent: number };
+  csGrades: { threshold: number; maxBelow: number; csCodePrefixes: string[]; retakePolicy: "latest" | "best" | "all" };
+  coreCourses: { minPercent: number; maxMissing: number; categories: { id: string; label: string; keywords: string[] }[] };
+  english: { maxAgeMonths: number; tests: Record<TestKey, EnglishSetting> };
+  letters: { minCount: number; minAcademic: number };
+  statement: { minWords: number };
+}
+
+export interface Course {
+  code: string;
+  title: string;
+  percent: number | null;
+  status: "completed" | "failed" | "withdrawn" | "in_progress";
+  term?: string;
+}
+
+export interface EnglishResult {
+  test: TestKey;
+  overall: number;
+  bands?: { listening: number; reading: number; writing: number; speaking: number };
+  testDate: string;
+}
+
+export interface Facts {
+  documents: DocType[];
+  degree?: { title: string; field: string; programYears: number; recognizedYears?: number };
+  transcript?: { gradingScaleId: string; cumulativeGpa?: number; courses: Course[] };
+  english: EnglishResult[];
+  statement?: { wordCount: number };
+  letters: { kind: "academic" | "professional" }[];
+}
+
+export type Status = "met" | "concern" | "missing";
+
+export interface RuleResult {
   id: string;
   label: string;
   rule: string;
-}
-
-export interface Finding {
+  required: boolean;
   status: Status;
-  confidence: number;
   value: string;
-  passages: Passage[];
+  notes: string[];
 }
 
-export interface RequirementResult extends Finding, Requirement {}
-
-export interface Analysis {
-  pageCount: number;
+export interface Evaluation {
   summary: Record<Status, number>;
-  results: RequirementResult[];
+  results: RuleResult[];
 }
 
-export interface Sample {
+export interface EvaluationRow {
   id: string;
-  title: string;
-  pages: string[];
+  applicationId: string;
+  programVersion: number;
+  result: Evaluation;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface ApplicationRow {
+  id: string;
+  applicantName: string;
+  intake: string | null;
+  status: "draft" | "in_review" | "decided";
+  facts: Facts;
+  updatedAt: string;
+}
+
+export interface ApplicationListItem {
+  id: string;
+  applicantName: string;
+  intake: string | null;
+  status: ApplicationRow["status"];
+  updatedAt: string;
+  summary: Record<Status, number> | null;
+}
+
+export interface DecisionRow {
+  id: string;
+  outcome: Outcome;
+  note: string | null;
+  decidedBy: string;
+  decidedAt: string;
+}
+
+export const OUTCOMES = ["admit", "admit_conditionally", "request_documents", "do_not_admit"] as const;
+export type Outcome = (typeof OUTCOMES)[number];
+export const OUTCOME_LABELS: Record<Outcome, string> = {
+  admit: "Admit",
+  admit_conditionally: "Admit with conditions",
+  request_documents: "Request more documents",
+  do_not_admit: "Do not admit",
+};
+
+export interface Analytics {
+  applications: { total: number; byStatus: Record<string, number> };
+  decisions: { total: number; byOutcome: Record<string, number> };
+  mostFlagged: { id: string; label: string; concern: number; missing: number }[];
+  reviewerAgreement: { answers: number; agreed: number; rate: number | null };
 }
