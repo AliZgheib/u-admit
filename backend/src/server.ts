@@ -4,6 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { analyze } from "./lib/analyzer.js";
 import { SAMPLES } from "./data/samples.js";
+import { authMiddleware } from "./auth.js";
+import { router } from "./routes.js";
 
 const app = express();
 const PORT = Number(process.env.PORT) || 4000;
@@ -12,6 +14,9 @@ const DECISIONS_FILE = path.join(process.cwd(), "data", "decisions.json");
 
 app.use(cors({ origin: ORIGIN }));
 app.use(express.json({ limit: "5mb" }));
+
+// Staff API: every route needs a signed-in user with a role.
+app.use("/api/v1", authMiddleware, router);
 
 const loadDecisions = (): unknown[] => {
   try {
@@ -55,6 +60,11 @@ app.post("/api/decision", (req, res) => {
   fs.mkdirSync(path.dirname(DECISIONS_FILE), { recursive: true });
   fs.writeFileSync(DECISIONS_FILE, JSON.stringify(log, null, 2));
   res.json({ saved: true, total: log.length });
+});
+
+app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error(err);
+  res.status(500).json({ error: "Something went wrong" });
 });
 
 app.listen(PORT, () => {
