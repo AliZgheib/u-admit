@@ -1,0 +1,54 @@
+import type { DocType } from "../config/program-config.js";
+
+// Facts are what staff have confirmed from the documents. The rules engine only reads facts and
+// the program settings. It never reads the documents themselves, and it never decides anyone's outcome.
+
+export interface Course {
+  code: string;
+  title: string;
+  percent: number | null; // null when there is no grade (withdrawn, in progress)
+  status: "completed" | "failed" | "withdrawn" | "in_progress";
+  term?: string;
+}
+
+export interface EnglishResult {
+  test: "ielts" | "toefl" | "duolingo";
+  overall: number;
+  bands?: { listening: number; reading: number; writing: number; speaking: number };
+  testDate: string; // YYYY-MM-DD
+}
+
+export interface Facts {
+  documents: DocType[]; // document types uploaded for this application
+  degree?: {
+    title: string;
+    field: string;
+    programYears: number;
+    recognizedYears?: number; // when a recognition letter states a different length
+  };
+  transcript?: {
+    gradingScaleId: string;
+    cumulativeGpa?: number;
+    courses: Course[];
+  };
+  english: EnglishResult[];
+  statement?: { wordCount: number };
+  letters: { kind: "academic" | "professional" }[];
+}
+
+export type Status = "met" | "concern" | "missing";
+
+export interface RuleResult {
+  id: string;
+  label: string;
+  rule: string; // the setting in words, so the reviewer sees what was applied
+  required: boolean; // false for optional documents
+  status: Status;
+  value: string; // what was found
+  notes: string[];
+}
+
+export interface Evaluation {
+  summary: Record<Status, number>; // counts required items only
+  results: RuleResult[];
+}

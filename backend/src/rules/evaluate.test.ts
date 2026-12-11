@@ -1,0 +1,162 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DEFAULT_CONFIG, programConfigSchema, type ProgramConfig } from "../config/program-config.js";
+import { percentToGpa, GRADING_SCALES } from "../config/grading-scales.js";
+import { evaluate } from "./evaluate.js";
+import type { Course, Facts } from "./types.js";
+
+// Invented applicant. It copies the kinds of cases a real foreign transcript has:
+// a failed course that was retaken, a withdrawn course, core courses not taken,
+// and two English tests where only one passes.
+const course = (code: string, title: string, percent: number | null, status: Course["status"] = "completed"): Course => ({ code, title, percent, status });
+
+const facts: Facts = {
+  documents: ["transcript", "degree_certificate", "statement", "english_test", "reference_letter", "resume", "recognition_letter"],
+  degree: { title: "Bachelor of Science", field: "Computer Science", programYears: 4, recognizedYears: 3 },
+  transcript: {
+    gradingScaleId: "liu",
+    cumulativeGpa: 3.37,
+    courses: [
+      course("CSCI250", "Introduction to Programming", null, "withdrawn"),
+      course("CSCI300", "Intermediate Programming with Objects", 55, "failed"),
+      course("CSCI300L", "Intermediate Programming Lab", 60),
+      course("CSCI300", "Intermediate Programming with Objects", 93),
+      course("CSCI335", "Database Systems", 80),
+      course("CSCI350", "Data Structures", 78),
+      course("CSCI440", "Algorithms", 93),
+      course("CSCI465", "Operating Systems", 98),
+      course("CSCI380", "Software Engineering", 82),
+      course("MATH260", "Discrete Mathematics", 90),
+      course("CSCI385", "Digital Logic", 95),
+    ],
+  },
+  english: [
+    { test: "ielts", overall: 7.0, bands: { listening: 8.5, reading: 6.5, writing: 6.5, speaking: 7.0 }, testDate: "2026-05-06" },
+    { test: "duolingo", overall: 130, testDate: "2026-04-30" },
+  ],
+  statement: { wordCount: 640 },
+  letters: [{ kind: "academic" }, { kind: "professional" }],
+};
+
+const asOf = new Date("2026-12-11");
+const get = (e: ReturnType<typeof evaluate>, id: string) => e.results.find((r) => r.id === id)!;
+const withCfg = (patch: (c: ProgramConfig) => void): ProgramConfig => {
+  const c = structuredClone(DEFAULT_CONFIG);
+  patch(c);
+  return programConfigSchema.parse(c);
+};
+
+test("default settings are valid", () => {
+  programConfigSchema.parse(DEFAULT_CONFIG);
+});
+
+test("grading scale: 60% is 1.0, 70% is 2.0, 90% is 4.0", () => {
+  const s = GRADING_SCALES.liu;
+  assert.equal(percentToGpa(s, 70), 2);
+  assert.equal(percentToGpa(s, 60), 1);
+  assert.equal(percentToGpa(s, 80), 3);
+  assert.equal(percentToGpa(s, 95), 4);
+  assert.equal(percentToGpa(s, 40), 0);
+});
+
+test("average: GPA 3.37 meets 70% on the LIU scale", () => {
+  assert.equal(get(evaluate(DEFAULT_CONFIG, facts, asOf), "average").status, "met");
+});
+
+test("average: raising the minimum to 85% flags it", () => {
+  const e = evaluate(withCfg((c) => (c.average.minPercent = 85)), facts, asOf);
+  assert.equal(get(e, "average").status, "concern");
+});
+
+test("cs grades: latest attempt counts, so the retaken fail is not counted", () => {
+  const r = get(evaluate(DEFAULT_CONFIG, facts, asOf), "cs_grades");
+  assert.equal(r.status, "met");
+  assert.match(r.value, /^1 of \d+ below 70%/); // only the 60% lab remains
+});
+
+test("cs grades: counting every attempt finds the earlier fail too", () => {
+  const e = evaluate(withCfg((c) => (c.csGrades.retakePolicy = "all")), facts, asOf);
+  assert.match(get(e, "cs_grades").value, /^2 of \d+ below 70%/);
+});
+
+test("cs grades: a stricter limit of zero flags it", () => {
+  const e = evaluate(withCfg((c) => (c.csGrades.maxBelow = 0)), facts, asOf);
+  assert.equal(get(e, "cs_grades").status, "concern");
+});
+
+test("core courses: two categories not taken is within the default limit", () => {
+  const r = get(evaluate(DEFAULT_CONFIG, facts, asOf), "core_courses");
+  assert.equal(r.status, "met");
+  assert.equal(r.value, "6 of 8 found");
+  assert.match(r.notes.join(" "), /Formal Languages/);
+  assert.match(r.notes.join(" "), /Computer Architecture/);
+});
+
+test("core courses: allowing none missing flags it", () => {
+  const e = evaluate(withCfg((c) => (c.coreCourses.maxMissing = 0)), facts, asOf);
+  assert.equal(get(e, "core_courses").status, "concern");
+});
+
+test("english: IELTS 7.0 with bands at 6.5 meets 6.5 with no part below 6.0", () => {
+  assert.equal(get(evaluate(DEFAULT_CONFIG, facts, asOf), "english").status, "met");
+});
+
+test("english: a per-part minimum of 7.0 fails IELTS but Duolingo still passes", () => {
+  const e = evaluate(withCfg((c) => (c.english.tests.ielts.minBand = 7.0)), facts, asOf);
+  const r = get(e, "english");
+  assert.equal(r.status, "met");
+  assert.match(r.notes.join(" "), /below 7/);
+});
+
+test("english: with Duolingo switched off and a strict IELTS, it is flagged", () => {
+  const e = evaluate(
+    withCfg((c) => {
+      c.english.tests.ielts.minBand = 7.0;
+      c.english.tests.duolingo.enabled = false;
+    }),
+    facts,
+    asOf,
+  );
+  assert.equal(get(e, "english").status, "concern");
+});
+
+test("english: results older than the allowed age are not accepted", () => {
+  const e = evaluate(DEFAULT_CONFIG, facts, new Date("2029-01-01"));
+  assert.equal(get(e, "english").status, "concern");
+});
+
+test("english: no result at all is missing", () => {
+  const e = evaluate(DEFAULT_CONFIG, { ...facts, english: [] }, asOf);
+  assert.equal(get(e, "english").status, "missing");
+});
+
+test("degree: a recognition letter that says 3 years is flagged against a 4-year rule", () => {
+  const r = get(evaluate(DEFAULT_CONFIG, facts, asOf), "degree");
+  assert.equal(r.status, "concern");
+  assert.match(r.notes.join(" "), /3 years/);
+});
+
+test("degree: ignoring recognized years or accepting 3-year degrees meets it", () => {
+  assert.equal(get(evaluate(withCfg((c) => (c.degree.useRecognizedYears = false)), facts, asOf), "degree").status, "met");
+  assert.equal(get(evaluate(withCfg((c) => (c.degree.minYears = 3)), facts, asOf), "degree").status, "met");
+});
+
+test("letters: asking for three flags two, asking for an academic one is met", () => {
+  assert.equal(get(evaluate(withCfg((c) => (c.letters.minCount = 3)), facts, asOf), "letters").status, "concern");
+  assert.equal(get(evaluate(withCfg((c) => (c.letters.minAcademic = 1)), facts, asOf), "letters").status, "met");
+});
+
+test("documents: a missing required document is reported, an optional one is not", () => {
+  const e = evaluate(DEFAULT_CONFIG, { ...facts, documents: ["transcript", "statement", "english_test", "reference_letter"] }, asOf);
+  assert.equal(get(e, "doc_degree_certificate").status, "missing");
+  assert.equal(e.results.find((r) => r.id === "doc_resume"), undefined);
+});
+
+test("documents: switching a document off removes it from the checklist", () => {
+  const e = evaluate(withCfg((c) => (c.documents.degree_certificate = "off")), { ...facts, documents: ["transcript"] }, asOf);
+  assert.equal(e.results.find((r) => r.id === "doc_degree_certificate"), undefined);
+});
+
+test("settings: an invalid value is rejected", () => {
+  assert.throws(() => programConfigSchema.parse({ ...DEFAULT_CONFIG, letters: { minCount: 9, minAcademic: 0 } }));
+});
