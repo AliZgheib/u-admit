@@ -6,6 +6,8 @@ import type { Evaluation, Facts } from "../rules/types.js";
 
 export const programs = pgTable("programs", {
   id: uuid("id").primaryKey().defaultRandom(),
+  // The university this program belongs to: a Clerk organization id. Everything else is scoped through it.
+  orgId: text("org_id").notNull(),
   name: text("name").notNull(),
   config: jsonb("config").$type<ProgramConfig>().notNull(),
   version: integer("version").notNull().default(1),

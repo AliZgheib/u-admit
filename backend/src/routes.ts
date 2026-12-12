@@ -1,5 +1,5 @@
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from "express";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { actorOf, requireAdmin, requireStaff } from "./auth.js";
 import { getDb } from "./db/client.js";
@@ -8,6 +8,7 @@ import { DEFAULT_CONFIG, programConfigSchema } from "./config/program-config.js"
 import multer from "multer";
 import { DOC_TYPES, type DocType } from "./config/program-config.js";
 import { EXTRACTABLE, ExtractError, extractFromDocument } from "./extract.js";
+import { applicationInOrg, documentInOrg, evaluationInOrg, orgApplications, orgPrograms, programInOrg } from "./scope.js";
 import { evaluate } from "./rules/evaluate.js";
 import { emptyFacts, factsSchema } from "./rules/facts-schema.js";
 
@@ -23,21 +24,6 @@ async function audit(actor: string, action: string, entity: string, entityId?: s
   await getDb().insert(auditLog).values({ actor, action, entity, entityId, detail: detail ?? null });
 }
 
-// The first program exists from the start, so the list is never empty.
-async function allPrograms() {
-  const db = getDb();
-  let rows = await db.select().from(programs).orderBy(programs.createdAt);
-  if (!rows.length) {
-    rows = await db.insert(programs).values({ name: DEFAULT_CONFIG.programName, config: DEFAULT_CONFIG }).returning();
-  }
-  return rows;
-}
-
-async function programById(id: string) {
-  const [row] = await getDb().select().from(programs).where(eq(programs.id, id));
-  return row;
-}
-
 export const router = Router();
 router.use(requireStaff);
 
@@ -47,7 +33,7 @@ router.get("/me", (_req, res) => {
 
 // ---------- programs ----------
 router.get("/programs", wrap(async (_req, res) => {
-  res.json(await allPrograms());
+  res.json(await orgPrograms(actorOf(res).orgId));
 }));
 
 router.post("/programs", requireAdmin, wrap(async (req, res) => {
@@ -56,10 +42,15 @@ router.post("/programs", requireAdmin, wrap(async (req, res) => {
     res.status(400).json({ error: "A name is required" });
     return;
   }
-  const source = body.data.copyFromId ? await programById(body.data.copyFromId) : undefined;
+  const orgId = actorOf(res).orgId;
+  const source = body.data.copyFromId ? await programInOrg(body.data.copyFromId, orgId) : undefined;
+  if (body.data.copyFromId && !source) {
+    res.status(400).json({ error: "Unknown program" });
+    return;
+  }
   const config = { ...(source?.config ?? DEFAULT_CONFIG), programName: body.data.name };
   const actor = actorOf(res).userId;
-  const [row] = await getDb().insert(programs).values({ name: body.data.name, config, updatedBy: actor }).returning();
+  const [row] = await getDb().insert(programs).values({ orgId, name: body.data.name, config, updatedBy: actor }).returning();
   await audit(actor, "program.create", "program", row.id, { copiedFrom: source?.id ?? null });
   res.status(201).json(row);
 }));
@@ -70,7 +61,7 @@ router.put("/programs/:id", requireAdmin, wrap(async (req, res) => {
     res.status(400).json({ error: "Invalid settings", issues: parsed.error.issues });
     return;
   }
-  const prog = await programById(req.params.id);
+  const prog = await programInOrg(req.params.id, actorOf(res).orgId);
   if (!prog) {
     res.status(404).json({ error: "Not found" });
     return;
@@ -87,13 +78,9 @@ router.put("/programs/:id", requireAdmin, wrap(async (req, res) => {
 
 router.delete("/programs/:id", requireAdmin, wrap(async (req, res) => {
   const db = getDb();
-  const prog = await programById(req.params.id);
+  const prog = await programInOrg(req.params.id, actorOf(res).orgId);
   if (!prog) {
     res.status(404).json({ error: "Not found" });
-    return;
-  }
-  if ((await allPrograms()).length <= 1) {
-    res.status(409).json({ error: "This is the only program. Add another before deleting it." });
     return;
   }
   const used = await db.select({ id: applications.id }).from(applications).where(eq(applications.programId, prog.id)).limit(1);
@@ -124,6 +111,10 @@ const docColumns = {
 };
 
 router.get("/applications/:id/documents", wrap(async (req, res) => {
+  if (!(await applicationInOrg(req.params.id, actorOf(res).orgId))) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
   res.json(await getDb().select(docColumns).from(documents).where(eq(documents.applicationId, req.params.id)).orderBy(documents.uploadedAt));
 }));
 
@@ -150,7 +141,7 @@ router.post("/applications/:id/documents", (req, res, next) => {
     return;
   }
   const db = getDb();
-  const [app] = await db.select({ id: applications.id }).from(applications).where(eq(applications.id, req.params.id));
+  const app = await applicationInOrg(req.params.id, actorOf(res).orgId);
   if (!app) {
     res.status(404).json({ error: "Not found" });
     return;
@@ -174,7 +165,7 @@ router.post("/applications/:id/documents", (req, res, next) => {
 }));
 
 router.get("/documents/:id/file", wrap(async (req, res) => {
-  const [row] = await getDb().select().from(documents).where(eq(documents.id, req.params.id));
+  const row = await documentInOrg(req.params.id, actorOf(res).orgId);
   if (!row?.contentB64) {
     res.status(404).json({ error: "Not found" });
     return;
@@ -186,18 +177,19 @@ router.get("/documents/:id/file", wrap(async (req, res) => {
 }));
 
 router.delete("/documents/:id", wrap(async (req, res) => {
-  const [row] = await getDb().delete(documents).where(eq(documents.id, req.params.id)).returning({ id: documents.id, type: documents.type });
-  if (!row) {
+  const doc = await documentInOrg(req.params.id, actorOf(res).orgId);
+  if (!doc) {
     res.status(404).json({ error: "Not found" });
     return;
   }
+  const [row] = await getDb().delete(documents).where(eq(documents.id, doc.id)).returning({ id: documents.id, type: documents.type });
   await audit(actorOf(res).userId, "document.delete", "document", row.id, { type: row.type });
   res.status(204).end();
 }));
 
 router.post("/documents/:id/extract", wrap(async (req, res) => {
   const db = getDb();
-  const [row] = await db.select().from(documents).where(eq(documents.id, req.params.id));
+  const row = await documentInOrg(req.params.id, actorOf(res).orgId);
   if (!row?.contentB64) {
     res.status(404).json({ error: "Not found" });
     return;
@@ -222,10 +214,12 @@ router.post("/documents/:id/extract", wrap(async (req, res) => {
 
 // ---------- applications ----------
 router.get("/applications", wrap(async (_req, res) => {
-  const db = getDb();
-  const apps = await db.select().from(applications).orderBy(desc(applications.updatedAt));
-  const progs = new Map((await allPrograms()).map((p) => [p.id, p.name]));
-  const evals = await db.select().from(evaluations).orderBy(desc(evaluations.createdAt));
+  const orgId = actorOf(res).orgId;
+  const apps = (await orgApplications(orgId)).sort((a, b) => +b.updatedAt - +a.updatedAt);
+  const progs = new Map((await orgPrograms(orgId)).map((p) => [p.id, p.name]));
+  const evals = apps.length
+    ? await getDb().select().from(evaluations).where(inArray(evaluations.applicationId, apps.map((a) => a.id))).orderBy(desc(evaluations.createdAt))
+    : [];
   const latest = new Map<string, (typeof evals)[number]>();
   for (const e of evals) if (!latest.has(e.applicationId)) latest.set(e.applicationId, e);
   res.json(
@@ -248,7 +242,7 @@ router.post("/applications", wrap(async (req, res) => {
     return;
   }
   const actor = actorOf(res).userId;
-  const prog = await programById(body.data.programId);
+  const prog = await programInOrg(body.data.programId, actorOf(res).orgId);
   if (!prog) {
     res.status(400).json({ error: "Unknown program" });
     return;
@@ -265,7 +259,7 @@ router.post("/applications", wrap(async (req, res) => {
 // and never one with a recorded decision: that is the record of an outcome.
 router.delete("/applications/:id", requireAdmin, wrap(async (req, res) => {
   const db = getDb();
-  const [app] = await db.select({ id: applications.id, status: applications.status, name: applications.applicantName }).from(applications).where(eq(applications.id, req.params.id));
+  const app = await applicationInOrg(req.params.id, actorOf(res).orgId);
   if (!app) {
     res.status(404).json({ error: "Not found" });
     return;
@@ -282,14 +276,14 @@ router.delete("/applications/:id", requireAdmin, wrap(async (req, res) => {
 
 router.get("/applications/:id", wrap(async (req, res) => {
   const db = getDb();
-  const [app] = await db.select().from(applications).where(eq(applications.id, req.params.id));
+  const app = await applicationInOrg(req.params.id, actorOf(res).orgId);
   if (!app) {
     res.status(404).json({ error: "Not found" });
     return;
   }
   const evals = await db.select().from(evaluations).where(eq(evaluations.applicationId, app.id)).orderBy(desc(evaluations.createdAt));
   const decs = await db.select().from(decisions).where(eq(decisions.applicationId, app.id)).orderBy(desc(decisions.decidedAt));
-  const prog = await programById(app.programId);
+  const prog = await programInOrg(app.programId, actorOf(res).orgId);
   res.json({ application: app, program: prog ? { id: prog.id, name: prog.name } : null, evaluations: evals, decisions: decs });
 }));
 
@@ -297,6 +291,10 @@ router.put("/applications/:id/facts", wrap(async (req, res) => {
   const parsed = factsSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid facts", issues: parsed.error.issues });
+    return;
+  }
+  if (!(await applicationInOrg(req.params.id, actorOf(res).orgId))) {
+    res.status(404).json({ error: "Not found" });
     return;
   }
   const actor = actorOf(res).userId;
@@ -316,12 +314,12 @@ router.put("/applications/:id/facts", wrap(async (req, res) => {
 // Runs the rules on the confirmed facts with the current settings and keeps the result.
 router.post("/applications/:id/evaluate", wrap(async (req, res) => {
   const db = getDb();
-  const [app] = await db.select().from(applications).where(eq(applications.id, req.params.id));
+  const app = await applicationInOrg(req.params.id, actorOf(res).orgId);
   if (!app) {
     res.status(404).json({ error: "Not found" });
     return;
   }
-  const prog = await programById(app.programId);
+  const prog = await programInOrg(app.programId, actorOf(res).orgId);
   if (!prog) {
     res.status(409).json({ error: "This application program no longer exists" });
     return;
@@ -345,6 +343,19 @@ router.post("/applications/:id/decision", wrap(async (req, res) => {
     res.status(400).json({ error: "Invalid decision", issues: body.error.issues });
     return;
   }
+  const orgId = actorOf(res).orgId;
+  const owned = await applicationInOrg(req.params.id, orgId);
+  if (!owned) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  if (body.data.evaluationId) {
+    const ev = await evaluationInOrg(body.data.evaluationId, orgId);
+    if (!ev || ev.applicationId !== owned.id) {
+      res.status(400).json({ error: "Unknown evaluation" });
+      return;
+    }
+  }
   const db = getDb();
   const actor = actorOf(res).userId;
   const [row] = await db
@@ -362,6 +373,10 @@ router.post("/evaluations/:id/feedback", wrap(async (req, res) => {
     res.status(400).json({ error: "ruleId and agreed are required" });
     return;
   }
+  if (!(await evaluationInOrg(req.params.id, actorOf(res).orgId))) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
   const [row] = await getDb()
     .insert(reviewerFeedback)
     .values({ evaluationId: req.params.id, ruleId: body.data.ruleId, agreed: body.data.agreed, givenBy: actorOf(res).userId })
@@ -372,10 +387,12 @@ router.post("/evaluations/:id/feedback", wrap(async (req, res) => {
 // ---------- analytics ----------
 router.get("/analytics", wrap(async (_req, res) => {
   const db = getDb();
-  const apps = await db.select().from(applications);
-  const decs = await db.select().from(decisions);
-  const evals = await db.select().from(evaluations);
-  const fb = await db.select().from(reviewerFeedback);
+  const apps = await orgApplications(actorOf(res).orgId);
+  const ids = apps.map((a) => a.id);
+  const decs = ids.length ? await db.select().from(decisions).where(inArray(decisions.applicationId, ids)) : [];
+  const evals = ids.length ? await db.select().from(evaluations).where(inArray(evaluations.applicationId, ids)) : [];
+  const evalIds = evals.map((e) => e.id);
+  const fb = evalIds.length ? await db.select().from(reviewerFeedback).where(inArray(reviewerFeedback.evaluationId, evalIds)) : [];
 
   const count = <T,>(items: T[], key: (x: T) => string) =>
     items.reduce<Record<string, number>>((m, x) => ((m[key(x)] = (m[key(x)] ?? 0) + 1), m), {});

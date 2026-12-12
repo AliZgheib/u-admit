@@ -22,6 +22,20 @@
       "when": 1797036069263,
       "tag": "0002_aspiring_loki",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797037867080,
+      "tag": "0003_silly_kid_colt",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797037870418,
+      "tag": "0004_pretty_firestar",
+      "breakpoints": true
     }
   ]
 }

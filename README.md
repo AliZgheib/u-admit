@@ -13,7 +13,7 @@ A prototype that pre-screens a university application against the program's publ
 
 ## How it works
 
-Staff upload on behalf of applicants, so there is no applicant account. A user needs a role in Clerk public metadata: `{"role": "admin"}` or `{"role": "reviewer"}`. Admins also change the settings.
+Staff upload on behalf of applicants, so there is no applicant account. Each university is a Clerk organization. Its programs, applications and documents belong to it, and staff only see their own university's records. A user's role comes from their membership: an organization admin is an admin, any other member is a reviewer. Admins also change the settings. To add a university, create an organization in Clerk and invite its staff. Isolation is tested with `npm run test:scope` in `backend`.
 
 1. Staff create an application and enter the facts the documents state (degree, transcript courses, English results, letters, statement).
 2. The rules engine compares the facts with the program settings and shows, for each requirement, whether it appears met, may not be met, or was not found.

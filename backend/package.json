@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/rules/*.test.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "test:scope": "tsx --env-file-if-exists=.env --test src/scope.dbtest.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
