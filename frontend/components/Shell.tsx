@@ -33,9 +33,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     <>
       <nav className="nav">
         <div className="wrap">
-          <Link href="/" className="brand" style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: 10 }}>
-            <img src="/icon.svg" alt="" width={34} height={34} />
-            <span>UAdmit<small>University Admission Made Easy</small></span>
+          <Link href="/" className="brand">
+            <img src="/icon.svg" alt="" width={36} height={36} />
+            <span><span className="name">UAdmit</span><small>University Admission Made Easy</small></span>
           </Link>
           {links.map((l) => (
             <Link key={l.href} href={l.href} className={`link ${path === l.href ? "on" : ""}`}>
@@ -43,7 +43,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
           <span className="spacer" />
-          {me && <span className="badge">{me.role}</span>}
+          {me && <span className="badge">Signed in as {me.role}</span>}
           <UserButton />
         </div>
       </nav>

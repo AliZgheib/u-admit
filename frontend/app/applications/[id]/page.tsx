@@ -137,7 +137,7 @@ function Page_() {
       <p className="sub">{programName}{app.intake ? ` · ${app.intake}` : ""} · Enter what the documents say, then evaluate. Only the facts you confirm here are used.</p>
       {msg && <div className={`msg ${msg.kind}`}>{msg.text}</div>}
 
-      <div className="grid2" style={{ gridTemplateColumns: "minmax(0,1.1fr) minmax(0,1fr)", alignItems: "start" }}>
+      <div className="split">
         <div>
           <div className="panel">
             <header><h2>Documents received</h2></header>
@@ -234,11 +234,23 @@ function Page_() {
           </div>
         </div>
 
-        <div>
+        <div className="sticky">
           <div className="panel">
             <header><h2>What the tool found</h2>{latest && <span className="hint">{new Date(latest.createdAt).toLocaleString()} · settings v{latest.programVersion}</span>}</header>
             <div className="body">
-              {!latest ? <p className="hint">Not evaluated yet. Fill in the facts and choose Save and evaluate.</p> : latest.result.results.map((r) => (
+              {latest && (() => {
+                const s = latest.result.summary;
+                const t = Math.max(1, s.met + s.concern + s.missing);
+                return (
+                  <div style={{ marginBottom: 14 }}>
+                    <div className="tally" role="img" aria-label={`${s.met} met, ${s.concern} may not be met, ${s.missing} not found`}>
+                      <i className="m" style={{ width: `${(s.met / t) * 100}%` }} /><i className="c" style={{ width: `${(s.concern / t) * 100}%` }} /><i className="x" style={{ width: `${(s.missing / t) * 100}%` }} />
+                    </div>
+                    <div className="tally-text">{s.met} met, {s.concern} may not be met, {s.missing} not found</div>
+                  </div>
+                );
+              })()}
+              {!latest ? <p className="hint">Not evaluated yet. Fill in the facts and choose Save and evaluate.</p> : <div className="ledger">{latest.result.results.map((r) => (
                 <div className={`card ${r.status}`} key={r.id}>
                   <div className="top"><h3>{r.label}{!r.required && " (optional)"}</h3><span className={`pill ${r.status}`}>{STATUS_TEXT[r.status]}</span></div>
                   <div className="rule">{r.rule}</div>
@@ -249,7 +261,7 @@ function Page_() {
                     <button className={`btn small no ${verdicts[r.id] === false ? "on" : ""}`} onClick={() => answer(r.id, false)}>No</button>
                   </div>
                 </div>
-              ))}
+              ))}</div>}
             </div>
           </div>
 

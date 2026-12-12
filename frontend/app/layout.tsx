@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
+import { Public_Sans, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
+
+const sans = Public_Sans({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
+const serif = Source_Serif_4({ subsets: ["latin"], variable: "--font-serif", display: "swap" });
 
 export const metadata: Metadata = {
   title: "UAdmit: University Admission Made Easy",
@@ -10,7 +14,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <ClerkProvider>
-      <html lang="en">
+      <html lang="en" className={`${sans.variable} ${serif.variable}`}>
         <body>{children}</body>
       </html>
     </ClerkProvider>
