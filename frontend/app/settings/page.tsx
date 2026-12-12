@@ -24,20 +24,25 @@ function Settings() {
   const [cfg, setCfg] = useState<ProgramConfig | null>(null);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     api<ProgramRow[]>("/programs")
-      .then((r) => { setAll(r); setRow(r[0]); setCfg(r[0].config); })
+      .then((r) => { setAll(r); setLoaded(true); })
       .catch((e) => setMsg({ kind: "err", text: e.message }));
   }, [api]);
 
-  if (!cfg || !row) return msg ? <div className="msg err">{msg.text}</div> : <div className="empty">Loading...</div>;
-  const c = cfg;
-  const upd = (patch: Partial<ProgramConfig>) => setCfg({ ...c, ...patch });
+  if (!loaded) return msg ? <div className="msg err">{msg.text}</div> : <div className="empty">Loading...</div>;
 
   function pick(id: string) {
     const r = all.find((p) => p.id === id);
     if (r) { setRow(r); setCfg(r.config); setMsg(null); }
+  }
+
+  function back() {
+    setRow(null);
+    setCfg(null);
+    setMsg(null);
   }
 
   async function addProgram() {
@@ -59,6 +64,7 @@ function Settings() {
   }
 
   async function save() {
+    if (!row) return;
     setBusy(true);
     setMsg(null);
     try {
@@ -74,25 +80,48 @@ function Settings() {
     }
   }
 
+  if (!row || !cfg) {
+    return (
+      <>
+        <h1>Settings</h1>
+        <p className="sub">Programs and what each one asks for. Pick one to {isAdmin ? "edit" : "view"}.</p>
+        {msg && <div className={`msg ${msg.kind}`}>{msg.text}</div>}
+        {isAdmin && (
+          <div className="panel">
+            <div className="body row">
+              <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="New program name" style={{ maxWidth: 300 }} />
+              <button className="btn" onClick={addProgram} disabled={busy || !newName.trim()}>Add program</button>
+            </div>
+          </div>
+        )}
+        <div className="panel">
+          <table>
+            <thead><tr><th>Program</th><th>Version</th><th>Updated</th><th></th></tr></thead>
+            <tbody>
+              {all.map((p) => (
+                <tr key={p.id}>
+                  <td>{p.name}</td>
+                  <td>{p.version}</td>
+                  <td>{new Date(p.updatedAt).toLocaleDateString()}</td>
+                  <td><button className="btn" onClick={() => pick(p.id)}>{isAdmin ? "Edit" : "View"}</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </>
+    );
+  }
+
+  const c = cfg;
+  const upd = (patch: Partial<ProgramConfig>) => setCfg({ ...c, ...patch });
+
   return (
     <>
-      <h1>Settings</h1>
+      <p style={{ margin: 0 }}><a href="#" onClick={(e) => { e.preventDefault(); back(); }}>&larr; All programs</a></p>
+      <h1>{c.programName}</h1>
       <p className="sub">What the program asks for. Version {row.version}. {isAdmin ? "Changes apply to new evaluations." : "Only an admin can change these."}</p>
       {msg && <div className={`msg ${msg.kind}`}>{msg.text}</div>}
-      <div className="panel">
-        <header><h2>Programs</h2></header>
-        <div className="body row">
-          <select value={row.id} onChange={(e) => pick(e.target.value)} style={{ maxWidth: 360 }}>
-            {all.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-          {isAdmin && (
-            <>
-              <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="New program name" style={{ maxWidth: 260 }} />
-              <button className="btn" onClick={addProgram} disabled={busy || !newName.trim()}>Add program (copies these settings)</button>
-            </>
-          )}
-        </div>
-      </div>
       <fieldset disabled={!isAdmin || busy} style={{ border: 0, padding: 0, margin: 0 }}>
         <div className="panel">
           <header><h2>Program</h2></header>
