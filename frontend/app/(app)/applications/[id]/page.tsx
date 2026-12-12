@@ -312,14 +312,21 @@ function Page_() {
               <textarea rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Reason (optional)" />
               <div style={{ marginTop: 10 }}><button className="btn primary" disabled={busy} onClick={decide}>Record decision</button></div>
               {decs.length > 0 && (
-                <ul className="hist">
-                  {decs.map((d) => (
-                    <li key={d.id}>
-                      <div className="hist-top"><b>{OUTCOME_LABELS[d.outcome]}</b><time>{new Date(d.decidedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time></div>
-                      {d.note && <p>{d.note}</p>}
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <div className="group-title" style={{ marginTop: 20 }}>Decisions on this application</div>
+                  <ol className="timeline">
+                    {decs.map((d, i) => (
+                      <li key={d.id} className={`${d.outcome} ${i === 0 ? "latest" : ""}`}>
+                        <div className="tl-top">
+                          <span className={`out ${d.outcome}`}>{OUTCOME_LABELS[d.outcome]}</span>
+                          {i === 0 && <span className="tl-now">Latest</span>}
+                          <time>{new Date(d.decidedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>
+                        </div>
+                        {d.note && <p>{d.note}</p>}
+                      </li>
+                    ))}
+                  </ol>
+                </>
               )}
             </div>
           </div>
@@ -328,16 +335,19 @@ function Page_() {
             <div className="panel">
               <header><h2>Earlier evaluations</h2></header>
               <ul className="hist">
-                {evals.slice(1).map((e) => (
-                  <li key={e.id}>
-                    <div className="hist-top"><time>{new Date(e.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time><span className="hint">settings v{e.programVersion}</span></div>
-                    <div className="counts">
-                      <span className="pill met" title={`${e.result.summary.met} met`}>{e.result.summary.met}</span>
-                      <span className="pill concern" title={`${e.result.summary.concern} may not be met`}>{e.result.summary.concern}</span>
-                      <span className="pill missing" title={`${e.result.summary.missing} not found`}>{e.result.summary.missing}</span>
-                    </div>
-                  </li>
-                ))}
+                {evals.slice(1).map((e) => {
+                  const sm = e.result.summary;
+                  const total = sm.met + sm.concern + sm.missing;
+                  const toCheck = sm.concern + sm.missing;
+                  return (
+                    <li key={e.id}>
+                      <div className="hist-top"><time>{new Date(e.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time><span className="hint">settings v{e.programVersion}</span></div>
+                      <div className="eval-line">
+                        <span className={`pill ${toCheck === 0 ? "met" : "concern"}`}>{toCheck === 0 ? `All ${total} met` : `${sm.met} of ${total} met, ${toCheck} to check`}</span>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}
