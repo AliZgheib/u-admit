@@ -82,6 +82,27 @@ router.put("/programs/:id", requireAdmin, wrap(async (req, res) => {
   res.json(updated);
 }));
 
+router.delete("/programs/:id", requireAdmin, wrap(async (req, res) => {
+  const db = getDb();
+  const prog = await programById(req.params.id);
+  if (!prog) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  if ((await allPrograms()).length <= 1) {
+    res.status(409).json({ error: "This is the only program. Add another before deleting it." });
+    return;
+  }
+  const used = await db.select({ id: applications.id }).from(applications).where(eq(applications.programId, prog.id)).limit(1);
+  if (used.length) {
+    res.status(409).json({ error: "This program has applications, so it cannot be deleted." });
+    return;
+  }
+  await db.delete(programs).where(eq(programs.id, prog.id));
+  await audit(actorOf(res).userId, "program.delete", "program", prog.id, { name: prog.name });
+  res.status(204).end();
+}));
+
 // ---------- applications ----------
 router.get("/applications", wrap(async (_req, res) => {
   const db = getDb();

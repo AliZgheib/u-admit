@@ -39,6 +39,21 @@ function Settings() {
     if (r) { setRow(r); setCfg(r.config); setMsg(null); }
   }
 
+  async function remove(prog: ProgramRow) {
+    if (!window.confirm(`Delete "${prog.name}"? This cannot be undone.`)) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      await api<unknown>(`/programs/${prog.id}`, { method: "DELETE" });
+      setAll(all.filter((x) => x.id !== prog.id));
+      setMsg({ kind: "ok", text: "Program deleted." });
+    } catch (e) {
+      setMsg({ kind: "err", text: e instanceof Error ? e.message : "Could not delete" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function back() {
     setRow(null);
     setCfg(null);
@@ -103,7 +118,10 @@ function Settings() {
                   <td>{p.name}</td>
                   <td>{p.version}</td>
                   <td>{new Date(p.updatedAt).toLocaleDateString()}</td>
-                  <td><button className="btn" onClick={() => pick(p.id)}>{isAdmin ? "Edit" : "View"}</button></td>
+                  <td>
+                    <button className="btn" onClick={() => pick(p.id)}>{isAdmin ? "Edit" : "View"}</button>
+                    {isAdmin && <button className="btn" style={{ marginLeft: 8 }} disabled={busy} onClick={() => remove(p)}>Delete</button>}
+                  </td>
                 </tr>
               ))}
             </tbody>
