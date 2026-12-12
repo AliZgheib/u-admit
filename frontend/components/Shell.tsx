@@ -31,10 +31,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   const isOn = (href: string) => path === href || (href !== "/" && path.startsWith(href));
   const links = [
-    { href: "/", label: "Applications" },
-    { href: "/analytics", label: "Analytics" },
+    { href: "/", label: "Overview" },
+    { href: "/applications", label: "Applications" },
+    ...(me?.role === "admin" ? [{ href: "/programs", label: "Programs" }, { href: "/team", label: "Team" }] : []),
   ];
-  const adminLinks = me?.role === "admin" ? [{ href: "/programs", label: "Programs" }, { href: "/team", label: "Team" }] : [];
 
   return (
     <>
@@ -50,11 +50,6 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
           <span className="spacer" />
-          {adminLinks.map((l) => (
-            <Link key={l.href} href={l.href} className={`link setup ${isOn(l.href) ? "on" : ""}`}>
-              {l.label}
-            </Link>
-          ))}
           {organization && (
             <span className="org">
               {organization.name}
