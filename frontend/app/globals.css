@@ -95,6 +95,9 @@ fieldset:disabled input, fieldset:disabled select, fieldset:disabled textarea { 
 .btn.primary { background: var(--gold); border-color: #d99a0f; color: var(--gold-ink); font-weight: 650; }
 .btn.primary:hover { background: #f6bd3d; }
 .btn.dark { background: var(--navy); border-color: var(--navy); color: #fff; }
+a.btn { display: inline-block; text-decoration: none; }
+.btn.danger { color: var(--bad); border-color: #e2a8a2; }
+.btn.danger:hover { background: var(--bad-bg); border-color: var(--bad); }
 .btn.small { padding: 4px 11px; font-size: 13px; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn.yes.on { background: var(--met); color: #fff; border-color: var(--met); }

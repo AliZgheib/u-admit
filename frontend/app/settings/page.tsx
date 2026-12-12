@@ -120,7 +120,7 @@ function Settings() {
                   <td>{new Date(p.updatedAt).toLocaleDateString()}</td>
                   <td>
                     <button className="btn" onClick={() => pick(p.id)}>{isAdmin ? "Edit" : "View"}</button>
-                    {isAdmin && <button className="btn" style={{ marginLeft: 8 }} disabled={busy} onClick={() => remove(p)}>Delete</button>}
+                    {isAdmin && <button className="btn danger" style={{ marginLeft: 8 }} disabled={busy} onClick={() => remove(p)}>Delete</button>}
                   </td>
                 </tr>
               ))}

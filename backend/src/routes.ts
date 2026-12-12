@@ -261,6 +261,25 @@ router.post("/applications", wrap(async (req, res) => {
   res.status(201).json(row);
 }));
 
+// Removes an application with its documents, evaluations, feedback and decisions. Only an admin can,
+// and never one with a recorded decision: that is the record of an outcome.
+router.delete("/applications/:id", requireAdmin, wrap(async (req, res) => {
+  const db = getDb();
+  const [app] = await db.select({ id: applications.id, status: applications.status, name: applications.applicantName }).from(applications).where(eq(applications.id, req.params.id));
+  if (!app) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  if (app.status === "decided") {
+    res.status(409).json({ error: "This application has a recorded decision, so it cannot be deleted." });
+    return;
+  }
+  await db.delete(decisions).where(eq(decisions.applicationId, app.id));
+  await db.delete(applications).where(eq(applications.id, app.id));
+  await audit(actorOf(res).userId, "application.delete", "application", app.id);
+  res.status(204).end();
+}));
+
 router.get("/applications/:id", wrap(async (req, res) => {
   const db = getDb();
   const [app] = await db.select().from(applications).where(eq(applications.id, req.params.id));

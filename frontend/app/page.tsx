@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import Shell from "@/components/Shell";
+import Shell, { useMe } from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
 import type { Analytics, ApplicationListItem, ApplicationRow, ProgramRow } from "@/lib/types";
 
@@ -13,6 +13,7 @@ const STATUS_LABEL = { draft: "Draft", in_review: "In review", decided: "Decided
 function Dashboard() {
   const api = useApi();
   const router = useRouter();
+  const isAdmin = useMe()?.role === "admin";
   const [apps, setApps] = useState<ApplicationListItem[] | null>(null);
   const [stats, setStats] = useState<Analytics | null>(null);
   const [programs, setPrograms] = useState<ProgramRow[]>([]);
@@ -35,6 +36,16 @@ function Dashboard() {
   useEffect(() => {
     load();
   }, [load]);
+
+  async function remove(a: ApplicationListItem) {
+    if (!window.confirm(`Delete the application for ${a.applicantName}? Its documents and evaluations are deleted too. This cannot be undone.`)) return;
+    try {
+      await api<unknown>(`/applications/${a.id}`, { method: "DELETE" });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete");
+    }
+  }
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
@@ -83,11 +94,11 @@ function Dashboard() {
           <div className="empty">No applications yet. Create the first one above.</div>
         ) : (
           <table>
-            <thead><tr><th>Applicant</th><th>Program</th><th>Intake</th><th>Status</th><th>Last evaluation</th><th>Updated</th></tr></thead>
+            <thead><tr><th>Applicant</th><th>Program</th><th>Intake</th><th>Status</th><th>Last evaluation</th><th>Updated</th><th></th></tr></thead>
             <tbody>
               {apps.map((a) => (
                 <tr key={a.id}>
-                  <td><Link href={`/applications/${a.id}`}>{a.applicantName}</Link></td>
+                  <td><b>{a.applicantName}</b></td>
                   <td>{a.programName}</td>
                   <td>{a.intake ?? ""}</td>
                   <td><span className={`pill ${a.status}`}>{STATUS_LABEL[a.status]}</span></td>
@@ -106,6 +117,10 @@ function Dashboard() {
                     )}
                   </td>
                   <td>{new Date(a.updatedAt).toLocaleDateString()}</td>
+                  <td style={{ whiteSpace: "nowrap" }}>
+                    <Link className="btn" href={`/applications/${a.id}`}>Open</Link>
+                    {isAdmin && a.status !== "decided" && <button className="btn danger" style={{ marginLeft: 8 }} onClick={() => remove(a)}>Delete</button>}
+                  </td>
                 </tr>
               ))}
             </tbody>
