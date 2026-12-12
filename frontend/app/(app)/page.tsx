@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useMe } from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
-import type { Analytics, ApplicationListItem, ApplicationRow, ProgramRow } from "@/lib/types";
+import { counts, summaryText, type Analytics, type ApplicationListItem, type ApplicationRow, type ProgramRow, type Summary } from "@/lib/types";
 
-const pct = (n: number, s: { met: number; concern: number; missing: number }) => (n / Math.max(1, s.met + s.concern + s.missing)) * 100;
+const pct = (n: number, s: Summary) => (n / Math.max(1, Object.values(counts(s)).reduce((a, b) => a + b, 0))) * 100;
 const STATUS_LABEL = { draft: "Draft", in_review: "In review", decided: "Decided" } as const;
 
 function Dashboard() {
@@ -106,12 +106,13 @@ function Dashboard() {
                   <td>
                     {a.summary ? (
                       <>
-                        <div className="tally" role="img" aria-label={`${a.summary.met} met, ${a.summary.concern} may not be met, ${a.summary.missing} not found`}>
-                          <i className="m" style={{ width: `${pct(a.summary.met, a.summary)}%` }} />
-                          <i className="c" style={{ width: `${pct(a.summary.concern, a.summary)}%` }} />
-                          <i className="x" style={{ width: `${pct(a.summary.missing, a.summary)}%` }} />
+                        <div className="tally" role="img" aria-label={summaryText(a.summary)}>
+                          <i className="m" style={{ width: `${pct(a.summary.met ?? 0, a.summary)}%` }} />
+                          <i className="c" style={{ width: `${pct(a.summary.concern ?? 0, a.summary)}%` }} />
+                          <i className="u" style={{ width: `${pct(a.summary.unclear ?? 0, a.summary)}%` }} />
+                          <i className="x" style={{ width: `${pct(a.summary.missing ?? 0, a.summary)}%` }} />
                         </div>
-                        <div className="tally-text">{a.summary.met} met, {a.summary.concern} may not be met, {a.summary.missing} not found</div>
+                        <div className="tally-text">{summaryText(a.summary)}</div>
                       </>
                     ) : (
                       <span className="hint">not evaluated</span>

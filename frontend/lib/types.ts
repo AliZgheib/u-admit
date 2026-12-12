@@ -69,7 +69,15 @@ export interface Facts {
   letters: object[];
 }
 
-export type Status = "met" | "concern" | "missing";
+export type Status = "met" | "concern" | "missing" | "unclear";
+
+// Older evaluations were saved before the "needs input" status existed, so a count can be absent.
+export type Summary = Partial<Record<Status, number>>;
+export const counts = (s: Summary) => ({ met: s.met ?? 0, concern: s.concern ?? 0, missing: s.missing ?? 0, unclear: s.unclear ?? 0 });
+export const summaryText = (s: Summary) => {
+  const c = counts(s);
+  return `${c.met} met, ${c.concern} may not be met, ${c.missing} not found${c.unclear ? `, ${c.unclear} need input` : ""}`;
+};
 
 export interface RuleResult {
   id: string;
@@ -82,7 +90,7 @@ export interface RuleResult {
 }
 
 export interface Evaluation {
-  summary: Record<Status, number>;
+  summary: Summary;
   results: RuleResult[];
 }
 
@@ -119,7 +127,7 @@ export interface ApplicationListItem {
   programName: string;
   status: ApplicationRow["status"];
   updatedAt: string;
-  summary: Record<Status, number> | null;
+  summary: Summary | null;
 }
 
 export interface DecisionRow {
@@ -142,7 +150,7 @@ export const OUTCOME_LABELS: Record<Outcome, string> = {
 export interface Analytics {
   applications: { total: number; byStatus: Record<string, number> };
   decisions: { total: number; byOutcome: Record<string, number> };
-  mostFlagged: { id: string; label: string; concern: number; missing: number }[];
+  mostFlagged: { id: string; label: string; concern: number; missing: number; unclear?: number }[];
   reviewerAgreement: { answers: number; agreed: number; rate: number | null };
 }
 

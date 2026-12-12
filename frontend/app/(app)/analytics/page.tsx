@@ -58,8 +58,8 @@ function View() {
         <header><h2>Most often flagged requirements</h2><span className="hint">latest evaluation of each application</span></header>
         {a.mostFlagged.length === 0 ? <div className="empty">Nothing flagged yet.</div> : (
           <table>
-            <thead><tr><th>Requirement</th><th>May not be met</th><th>Not found</th></tr></thead>
-            <tbody>{a.mostFlagged.map((f) => <tr key={f.id}><td>{f.label}</td><td>{f.concern}</td><td>{f.missing}</td></tr>)}</tbody>
+            <thead><tr><th>Requirement</th><th>May not be met</th><th>Needs input</th><th>Not found</th></tr></thead>
+            <tbody>{a.mostFlagged.map((f) => <tr key={f.id}><td>{f.label}</td><td>{f.concern}</td><td>{f.unclear ?? 0}</td><td>{f.missing}</td></tr>)}</tbody>
           </table>
         )}
       </div>

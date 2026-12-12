@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Documents from "@/components/Documents";
 import { json, useApi } from "@/lib/api";
 import {
+  counts,
+  summaryText,
   OUTCOMES,
   OUTCOME_LABELS,
   type ApplicationRow,
@@ -20,7 +22,7 @@ import {
 } from "@/lib/types";
 
 const num = (v: string): number | undefined => (v.trim() === "" || Number.isNaN(Number(v)) ? undefined : Number(v));
-const STATUS_TEXT = { met: "Appears met", concern: "May not be met", missing: "Not found" } as const;
+const STATUS_TEXT = { met: "Appears met", concern: "May not be met", missing: "Not found", unclear: "Needs input" } as const;
 
 // "CSCI350, Data Structures, 78"  or  "CSCI250, Intro to Programming, W"
 function parseCourses(text: string): Course[] {
@@ -51,7 +53,7 @@ function Page_() {
   const [step, setStep] = useState(0);
   const [docCount, setDocCount] = useState<number | null>(null);
   const stepStarted = useRef(false);
-  const go = (i: number) => { setStep(i); window.scrollTo(0, 0); };
+  const go = (i: number) => { setStep(i); setMsg(null); window.scrollTo(0, 0); };
   const [coursesOpen, setCoursesOpen] = useState(false);
   const [onlyFlagged, setOnlyFlagged] = useState(false);
   useEffect(() => {
@@ -111,7 +113,7 @@ function Page_() {
     setMsg(null);
     try {
       await action();
-      setMsg({ kind: "ok", text: ok });
+      if (ok) setMsg({ kind: "ok", text: ok });
     } catch (e) {
       setMsg({ kind: "err", text: e instanceof Error ? e.message : "Something went wrong" });
     } finally {
@@ -126,7 +128,7 @@ function Page_() {
       setVerdicts({});
       await load();
       go(2);
-    }, "Evaluated with the current settings.");
+    }, "");
 
   const latest = evals[0];
   async function answer(ruleId: string, agreed: boolean) {
@@ -151,19 +153,19 @@ function Page_() {
     setEnglish(i, { bands: { listening: 0, reading: 0, writing: 0, speaking: 0, ...facts.english[i].bands, [k]: num(v) ?? 0 } });
   const setCourse = (i: number, patch: Partial<Course>) => set({ transcript: { ...tr, courses: tr.courses.map((c, j) => (j === i ? { ...c, ...patch } : c)) } });
 
-  const sum = latest?.result.summary;
-  const sumTotal = sum ? sum.met + sum.concern + sum.missing : 0;
+  const sum = latest ? counts(latest.result.summary) : null;
+  const sumTotal = sum ? sum.met + sum.concern + sum.missing + sum.unclear : 0;
   const steps = [
     { name: "Documents", sub: docCount === null ? "" : `${docCount} file${docCount === 1 ? "" : "s"}`, done: (docCount ?? 0) > 0 },
     { name: "Applicant facts", sub: latest ? "Evaluated" : "Check what was read", done: !!latest },
-    { name: "Results", sub: sum ? (sum.concern + sum.missing === 0 ? `All ${sumTotal} met` : `${sum.met} of ${sumTotal} met`) : "Not run yet", done: decs.length > 0 },
+    { name: "Results", sub: sum ? (sum.concern + sum.missing + sum.unclear === 0 ? `All ${sumTotal} met` : `${sum.met} of ${sumTotal} met`) : "Not run yet", done: decs.length > 0 },
     { name: "Decision", sub: decs[0] ? OUTCOME_LABELS[decs[0].outcome] : "Not decided yet", done: decs.length > 0 },
   ];
 
   return (
     <>
       <h1>{app.applicantName}</h1>
-      <p className="sub">{programName}{app.intake ? ` · ${app.intake}` : ""} · Enter what the documents say, then evaluate. Only the facts you confirm here are used.</p>
+      <p className="sub">{programName}{app.intake ? ` · ${app.intake}` : ""}</p>
       {msg && <div className={`msg ${msg.kind}`}>{msg.text}</div>}
 
       <ol className="stepper" aria-label="Progress">
@@ -292,14 +294,14 @@ function Page_() {
             <header><h2>What the tool found</h2>{latest && <span className="hint">{new Date(latest.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}, settings v{latest.programVersion}</span>}</header>
             <div className="body">
               {latest && (() => {
-                const s = latest.result.summary;
-                const t = Math.max(1, s.met + s.concern + s.missing);
+                const s = counts(latest.result.summary);
+                const t = Math.max(1, s.met + s.concern + s.missing + s.unclear);
                 return (
                   <div style={{ marginBottom: 14 }}>
-                    <div className="tally" role="img" aria-label={`${s.met} met, ${s.concern} may not be met, ${s.missing} not found`}>
-                      <i className="m" style={{ width: `${(s.met / t) * 100}%` }} /><i className="c" style={{ width: `${(s.concern / t) * 100}%` }} /><i className="x" style={{ width: `${(s.missing / t) * 100}%` }} />
+                    <div className="tally" role="img" aria-label={summaryText(s)}>
+                      <i className="m" style={{ width: `${(s.met / t) * 100}%` }} /><i className="c" style={{ width: `${(s.concern / t) * 100}%` }} /><i className="u" style={{ width: `${(s.unclear / t) * 100}%` }} /><i className="x" style={{ width: `${(s.missing / t) * 100}%` }} />
                     </div>
-                    <div className="tally-text">{s.met} met, {s.concern} may not be met, {s.missing} not found</div>
+                    <div className="tally-text">{summaryText(s)}</div>
                   </div>
                 );
               })()}
@@ -344,9 +346,9 @@ function Page_() {
               <div className="body">
                 <ul className="hist">
                   {evals.slice(1).map((e) => {
-                    const sm = e.result.summary;
-                    const total = sm.met + sm.concern + sm.missing;
-                    const toCheck = sm.concern + sm.missing;
+                    const sm = counts(e.result.summary);
+                    const total = sm.met + sm.concern + sm.missing + sm.unclear;
+                    const toCheck = sm.concern + sm.missing + sm.unclear;
                     return (
                       <li key={e.id}>
                         <div className="hist-top"><time>{new Date(e.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time><span className="hint">settings v{e.programVersion}</span></div>
