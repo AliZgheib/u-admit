@@ -65,7 +65,7 @@ function applyReading(type: DocType, x: unknown, facts: Facts, docId: string): F
     return { ...facts, english: [...facts.english.filter((r) => r.sourceDocId !== docId), result] };
   }
   const d = x as DegreeRead;
-  return { ...facts, degree: { title: d.title, field: d.field, programYears: d.programYears ?? facts.degree?.programYears ?? 4, sourceDocId: docId } };
+  return { ...facts, degree: { title: d.title, field: d.field, programYears: d.programYears ?? (facts.degree?.sourceDocId === docId ? facts.degree.programYears : undefined), sourceDocId: docId } };
 }
 
 // True when applying would overwrite values that did not come from this file.

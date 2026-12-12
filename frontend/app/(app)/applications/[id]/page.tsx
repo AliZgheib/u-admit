@@ -163,9 +163,9 @@ function Page_() {
           <div className="panel">
             <header><h2>Degree</h2></header>
             <div className="body row">
-              <div><label>Degree</label><input value={facts.degree?.title ?? ""} onChange={(e) => set({ degree: { programYears: 4, field: "", ...facts.degree, title: e.target.value } })} placeholder="Bachelor of Science" /></div>
-              <div><label>Field</label><input value={facts.degree?.field ?? ""} onChange={(e) => set({ degree: { programYears: 4, title: "", ...facts.degree, field: e.target.value } })} placeholder="Computer Science" /></div>
-              <div><label>Program years</label><input type="number" value={facts.degree?.programYears ?? ""} onChange={(e) => set({ degree: { title: "", field: "", ...facts.degree, programYears: num(e.target.value) ?? 4 } })} /></div>
+              <div><label>Degree</label><input value={facts.degree?.title ?? ""} onChange={(e) => set({ degree: { field: "", ...facts.degree, title: e.target.value } })} placeholder="Bachelor of Science" /></div>
+              <div><label>Field</label><input value={facts.degree?.field ?? ""} onChange={(e) => set({ degree: { title: "", ...facts.degree, field: e.target.value } })} placeholder="Computer Science" /></div>
+              <div><label>Program years</label><input type="number" value={facts.degree?.programYears ?? ""} onChange={(e) => set({ degree: { title: "", field: "", ...facts.degree, programYears: num(e.target.value) } })} /></div>
             </div>
           </div>
 
