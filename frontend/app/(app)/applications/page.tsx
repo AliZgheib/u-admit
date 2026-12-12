@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { useConfirm } from "@/components/Confirm";
 import { useMe } from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
 import { counts, needsReview, summaryText, type ApplicationListItem, type ApplicationRow, type ProgramRow, type Summary } from "@/lib/types";
@@ -13,6 +14,7 @@ const STATUS_LABEL = { draft: "Draft", in_review: "In review", decided: "Decided
 function Dashboard() {
   const api = useApi();
   const router = useRouter();
+  const [confirm, confirmDialog] = useConfirm();
   const isAdmin = useMe()?.role === "admin";
   const [apps, setApps] = useState<ApplicationListItem[] | null>(null);
   const [filter, setFilter] = useState<"all" | keyof typeof STATUS_LABEL>("all");
@@ -41,7 +43,18 @@ function Dashboard() {
   }, []);
 
   async function remove(a: ApplicationListItem) {
-    if (!window.confirm(`Delete the application for ${a.applicantName}? Its documents and evaluations are deleted too. This cannot be undone.`)) return;
+    const ok = await confirm({
+      title: `Delete the application for ${a.applicantName}?`,
+      body: (
+        <>
+          <p>Its documents, evaluations and answers are deleted too. This cannot be undone.</p>
+          {a.status === "decided" && <p className="confirm-warn">It has a recorded decision. The decision is erased too.</p>}
+        </>
+      ),
+      action: "Delete application",
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await api<unknown>(`/applications/${a.id}`, { method: "DELETE" });
       await load();
@@ -65,6 +78,7 @@ function Dashboard() {
   const shown = (apps ?? []).filter((a) => filter === "all" || a.status === filter);
   return (
     <>
+      {confirmDialog}
       <h1>Applications</h1>
       <p className="sub">Add the applicant&apos;s documents, review what the tool found, and record your decision. The tool never decides.</p>
       {error && <div className="msg err">{error}</div>}
@@ -125,7 +139,7 @@ function Dashboard() {
                   <td>{new Date(a.updatedAt).toLocaleDateString()}</td>
                   <td style={{ whiteSpace: "nowrap" }}>
                     <Link className="btn" href={`/applications/${a.id}`}>Open</Link>
-                    {isAdmin && a.status !== "decided" && <button className="btn danger" style={{ marginLeft: 8 }} onClick={() => remove(a)}>Delete</button>}
+                    {isAdmin && <button className="btn danger" style={{ marginLeft: 8 }} onClick={() => remove(a)}>Delete</button>}
                   </td>
                 </tr>
               ))}

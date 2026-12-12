@@ -306,13 +306,10 @@ router.delete("/applications/:id", requireAdmin, wrap(async (req, res) => {
     res.status(404).json({ error: "Not found" });
     return;
   }
-  if (app.status === "decided") {
-    res.status(409).json({ error: "This application has a recorded decision, so it cannot be deleted." });
-    return;
-  }
+  // An admin may delete a decided application too. The audit entry keeps who did it, and that a decision was erased.
   await db.delete(decisions).where(eq(decisions.applicationId, app.id));
   await db.delete(applications).where(eq(applications.id, app.id));
-  await audit(actorOf(res).userId, "application.delete", "application", app.id);
+  await audit(actorOf(res).userId, "application.delete", "application", app.id, { applicant: app.applicantName, status: app.status });
   res.status(204).end();
 }));
 

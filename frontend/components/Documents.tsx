@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useConfirm } from "@/components/Confirm";
 import { json, useApi, useOpenFile } from "@/lib/api";
 import { DOC_LABELS, DOC_TYPES, type Course, type DocType, type DocumentRow, type EnglishResult, type Facts, type Requirement } from "@/lib/types";
 
@@ -98,6 +99,7 @@ export default function Documents({
   const [fileKey, setFileKey] = useState(0);
   const [busy, setBusy] = useState<string>("");
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
   const [viewId, setViewId] = useState<string | null>(null);
   useEffect(() => {
     if (!viewId) return;
@@ -186,7 +188,14 @@ export default function Documents({
       const skipped: string[] = [];
       const used: DocumentRow[] = [];
       for (const d of list) {
-        if (overwrites(d.type, next, d.id) && !window.confirm(`This replaces the ${DOC_LABELS[d.type].toLowerCase()} values already in the form. Continue?`)) continue;
+        if (overwrites(d.type, next, d.id)) {
+          const ok = await confirm({
+            title: `Replace the ${DOC_LABELS[d.type].toLowerCase()} values?`,
+            body: <p>The form already has values for this. Adding {d.filename} replaces them.</p>,
+            action: "Replace",
+          });
+          if (!ok) continue;
+        }
         const r = applyReading(d.type, d.extracted, next, d.id);
         if (!r) {
           skipped.push(d.filename);
@@ -211,8 +220,13 @@ export default function Documents({
   }
 
   async function remove(d: DocumentRow) {
-    const extra = d.confirmed ? " The values taken from it are removed from the form too." : "";
-    if (!window.confirm(`Remove ${d.filename}?${extra}`)) return;
+    const ok = await confirm({
+      title: `Remove ${d.filename}?`,
+      body: <p>{d.confirmed ? "The values taken from it are removed from the form too." : "The file is deleted from this application."}</p>,
+      action: "Remove file",
+      danger: true,
+    });
+    if (!ok) return;
     setBusy(d.id);
     try {
       await api(`/documents/${d.id}`, { method: "DELETE" });
@@ -233,6 +247,7 @@ export default function Documents({
     <div className="panel">
       <header><h2>Documents</h2><span className="hint">PDF, PNG, JPEG or WEBP, up to 4 MB</span></header>
       <div className="body">
+        {confirmDialog}
         {msg && <div className={`msg ${msg.kind}`}>{msg.text}</div>}
         {stillNeeded.length > 0 && docs.length > 0 && (
           <p className="still-needed">Still needed: {stillNeeded.map((t) => DOC_LABELS[t]).join(", ")}</p>

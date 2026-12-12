@@ -317,3 +317,8 @@ a.stat:hover { background: #f3f5f8; text-decoration: none; }
 .filters button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .filters button.on { background: var(--navy); border-color: var(--navy); color: #fff; }
 .filters button.on span { color: #c9d6ec; }
+
+/* confirmation dialog */
+.modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.confirm-body p { margin: 0 0 8px; }
+.confirm-body .confirm-warn { color: var(--bad); font-weight: 600; }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useConfirm } from "@/components/Confirm";
 import { useMe } from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
 import { DOC_LABELS, DOC_TYPES, type ProgramConfig, type ProgramRow, type Requirement, type TestKey } from "@/lib/types";
@@ -18,6 +19,7 @@ function Settings() {
   const api = useApi();
   const me = useMe();
   const isAdmin = me?.role === "admin";
+  const [confirm, confirmDialog] = useConfirm();
   const [all, setAll] = useState<ProgramRow[]>([]);
   const [row, setRow] = useState<ProgramRow | null>(null);
   const [newName, setNewName] = useState("");
@@ -40,7 +42,13 @@ function Settings() {
   }
 
   async function remove(prog: ProgramRow) {
-    if (!window.confirm(`Delete "${prog.name}"? This cannot be undone.`)) return;
+    const ok = await confirm({
+      title: `Delete ${prog.name}?`,
+      body: <p>This cannot be undone.</p>,
+      action: "Delete program",
+      danger: true,
+    });
+    if (!ok) return;
     setBusy(true);
     setMsg(null);
     try {
@@ -98,6 +106,7 @@ function Settings() {
   if (!row || !cfg) {
     return (
       <>
+        {confirmDialog}
         <h1>Programs</h1>
         <p className="sub">The programs at this university and what each one asks for. Pick one to {isAdmin ? "edit" : "view"}.</p>
         {msg && <div className={`msg ${msg.kind}`}>{msg.text}</div>}
