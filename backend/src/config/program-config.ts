@@ -4,9 +4,9 @@ import { z } from "zod";
 // so changing a setting never needs a code change.
 
 export const DOC_TYPES = [
-  "transcript",
-  "degree_certificate",
   "statement",
+  "degree_certificate",
+  "transcript",
   "english_test",
   "reference_letter",
   "resume",
@@ -60,7 +60,7 @@ export const programConfigSchema = z.object({
   }),
   csGrades: z.object({
     threshold: z.number().min(0).max(100),
-    // How many computer science grades below the threshold are allowed.
+    // How many grades in the main subject below the threshold are allowed.
     maxBelow: z.number().int().min(0),
     csCodePrefixes: z.array(z.string().min(1)),
     // Which attempt counts when a course was taken more than once.
@@ -89,7 +89,6 @@ export const programConfigSchema = z.object({
   }),
   letters: z.object({
     minCount: z.number().int().min(0).max(5),
-    minAcademic: z.number().int().min(0).max(5),
   }),
   statement: z.object({
     minWords: z.number().int().min(0),
@@ -166,6 +165,6 @@ export const DEFAULT_CONFIG: ProgramConfig = {
       duolingo: { enabled: true, minOverall: 120, minBand: null },
     },
   },
-  letters: { minCount: 2, minAcademic: 0 },
+  letters: { minCount: 2 },
   statement: { minWords: 0 },
 };

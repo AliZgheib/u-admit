@@ -31,7 +31,7 @@ async function effectiveFacts(app: { id: string; facts: Facts }): Promise<Facts>
   const rows = await getDb().select({ type: documents.type }).from(documents).where(eq(documents.applicationId, app.id));
   const types = rows.map((r) => r.type as DocType);
   const received = [...new Set(types)];
-  const letters = types.filter((t) => t === "reference_letter").map(() => ({ kind: "unspecified" as const }));
+  const letters = types.filter((t) => t === "reference_letter").map(() => ({}));
   return {
     ...app.facts,
     documents: received,

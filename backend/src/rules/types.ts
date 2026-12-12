@@ -35,7 +35,7 @@ export interface Facts {
   };
   english: EnglishResult[];
   statement?: { wordCount?: number }; // present when a statement was uploaded. The count is optional
-  letters: { kind: "academic" | "professional" | "unspecified" }[]; // one per uploaded letter
+  letters: object[]; // one entry per uploaded letter. Only the count is used
 }
 
 export type Status = "met" | "concern" | "missing";

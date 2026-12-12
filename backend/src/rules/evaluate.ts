@@ -96,17 +96,17 @@ function pickAttempts(courses: Course[], policy: "latest" | "best" | "all"): Cou
 
 function csGradesRule(cfg: ProgramConfig, facts: Facts): RuleResult {
   const g = cfg.csGrades;
-  const rule = `At most ${g.maxBelow} computer science grades below ${g.threshold}% (${g.retakePolicy} attempt counts)`;
+  const rule = `At most ${g.maxBelow} grades below ${g.threshold}% in the main subject (${g.retakePolicy} attempt counts)`;
   const courses = facts.transcript?.courses;
-  if (!courses) return result({ id: "cs_grades", label: "Computer science grades", rule, status: "missing", value: "no courses found" });
+  if (!courses) return result({ id: "cs_grades", label: "Subject grades", rule, status: "missing", value: "no courses found" });
   const prefixes = g.csCodePrefixes.map(lc);
   const cs = courses.filter((c) => prefixes.some((p) => lc(c.code).startsWith(p)));
   const counted = pickAttempts(cs, g.retakePolicy);
-  if (!counted.length) return result({ id: "cs_grades", label: "Computer science grades", rule, status: "missing", value: "no computer science grades found" });
+  if (!counted.length) return result({ id: "cs_grades", label: "Subject grades", rule, status: "missing", value: "no grades found in the main subject" });
   const below = counted.filter((c) => (c.percent ?? 0) < g.threshold);
   return result({
     id: "cs_grades",
-    label: "Computer science grades",
+    label: "Subject grades",
     rule,
     status: below.length <= g.maxBelow ? "met" : "concern",
     value: `${below.length} of ${counted.length} below ${g.threshold}%`,
@@ -119,7 +119,7 @@ function coreCoursesRule(cfg: ProgramConfig, facts: Facts): RuleResult {
   const c = cfg.coreCourses;
   const rule = `Core courses with at least ${c.minPercent}%, at most ${c.maxMissing} not taken`;
   const courses = facts.transcript?.courses;
-  if (!courses) return result({ id: "core_courses", label: "Core computer science courses", rule, status: "missing", value: "no courses found" });
+  if (!courses) return result({ id: "core_courses", label: "Core courses", rule, status: "missing", value: "no courses found" });
   const graded = pickAttempts(courses, "latest");
   const missing: string[] = [];
   const low: string[] = [];
@@ -140,7 +140,7 @@ function coreCoursesRule(cfg: ProgramConfig, facts: Facts): RuleResult {
   ];
   return result({
     id: "core_courses",
-    label: "Core computer science courses",
+    label: "Core courses",
     rule,
     status: ok ? "met" : "concern",
     value: `${found} of ${c.categories.length} found`,
@@ -192,20 +192,14 @@ function englishRule(cfg: ProgramConfig, facts: Facts, asOf: Date): RuleResult {
 function lettersRule(cfg: ProgramConfig, facts: Facts): RuleResult {
   const need = cfg.letters;
   const total = facts.letters.length;
-  const academic = facts.letters.filter((l) => l.kind === "academic").length;
-  const rule = `At least ${need.minCount} letters${need.minAcademic ? `, ${need.minAcademic} academic` : ""}`;
+  const rule = `At least ${need.minCount} letters`;
   if (total === 0) return result({ id: "letters", label: "Reference letters", rule, status: "missing", value: "none" });
-  const ok = total >= need.minCount && academic >= need.minAcademic;
-  const notes: string[] = [];
-  const unspecified = facts.letters.filter((l) => l.kind === "unspecified").length;
-  if (need.minAcademic && unspecified) notes.push(`${unspecified} letter(s) have no type recorded, so they are not counted as academic.`);
   return result({
     id: "letters",
     label: "Reference letters",
     rule,
-    status: ok ? "met" : "concern",
-    value: need.minAcademic ? `${total} (${academic} academic)` : String(total),
-    notes,
+    status: total >= need.minCount ? "met" : "concern",
+    value: String(total),
   });
 }
 
@@ -235,14 +229,14 @@ function statementRule(cfg: ProgramConfig, facts: Facts): RuleResult {
 
 export function evaluate(cfg: ProgramConfig, facts: Facts, asOf: Date = new Date()): Evaluation {
   const results: RuleResult[] = [
+    ...documentRules(cfg, facts),
+    statementRule(cfg, facts),
     degreeRule(cfg, facts),
     averageRule(cfg, facts),
     csGradesRule(cfg, facts),
     coreCoursesRule(cfg, facts),
     englishRule(cfg, facts, asOf),
     lettersRule(cfg, facts),
-    statementRule(cfg, facts),
-    ...documentRules(cfg, facts),
   ];
   const summary: Record<Status, number> = { met: 0, concern: 0, missing: 0 };
   for (const r of results) if (r.required) summary[r.status]++;
