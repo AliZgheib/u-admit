@@ -23,7 +23,8 @@ export function useApi() {
       const res = await fetch(`${BASE}/api/v1${path}`, {
         ...init,
         headers: {
-          "Content-Type": "application/json",
+          // A file upload sets its own multipart header, with the boundary. Forcing JSON here breaks it.
+          ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
           ...init.headers,
         },
