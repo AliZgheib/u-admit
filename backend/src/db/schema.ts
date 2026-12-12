@@ -33,7 +33,8 @@ export const documents = pgTable("documents", {
   applicationId: uuid("application_id").notNull().references(() => applications.id, { onDelete: "cascade" }),
   type: text("type").notNull(),
   filename: text("filename").notNull(),
-  storageKey: text("storage_key").notNull(), // object key in the private bucket
+  storageKey: text("storage_key").notNull(), // where the file lives: "postgres" for now, an object key once a bucket is added
+  contentB64: text("content_b64"), // the file, base64, while storageKey is "postgres". Never selected in list queries
   contentType: text("content_type").notNull(),
   sizeBytes: integer("size_bytes").notNull(),
   extracted: jsonb("extracted"), // what the extractor read, before staff confirmed it

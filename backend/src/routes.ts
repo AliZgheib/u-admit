@@ -3,8 +3,11 @@ import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { actorOf, requireAdmin, requireStaff } from "./auth.js";
 import { getDb } from "./db/client.js";
-import { applications, auditLog, decisions, evaluations, programs, reviewerFeedback } from "./db/schema.js";
+import { applications, auditLog, decisions, documents, evaluations, programs, reviewerFeedback } from "./db/schema.js";
 import { DEFAULT_CONFIG, programConfigSchema } from "./config/program-config.js";
+import multer from "multer";
+import { DOC_TYPES, type DocType } from "./config/program-config.js";
+import { EXTRACTABLE, ExtractError, extractFromDocument } from "./extract.js";
 import { evaluate } from "./rules/evaluate.js";
 import { emptyFacts, factsSchema } from "./rules/facts-schema.js";
 
@@ -101,6 +104,120 @@ router.delete("/programs/:id", requireAdmin, wrap(async (req, res) => {
   await db.delete(programs).where(eq(programs.id, prog.id));
   await audit(actorOf(res).userId, "program.delete", "program", prog.id, { name: prog.name });
   res.status(204).end();
+}));
+
+// ---------- documents ----------
+// Files are kept in the database for now. Vercel limits a request body to about 4.5 MB, so uploads stop at 4 MB.
+const MAX_FILE = 4 * 1024 * 1024;
+const FILE_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FILE, files: 1 } });
+const docColumns = {
+  id: documents.id,
+  applicationId: documents.applicationId,
+  type: documents.type,
+  filename: documents.filename,
+  contentType: documents.contentType,
+  sizeBytes: documents.sizeBytes,
+  extracted: documents.extracted,
+  confirmed: documents.confirmed,
+  uploadedAt: documents.uploadedAt,
+};
+
+router.get("/applications/:id/documents", wrap(async (req, res) => {
+  res.json(await getDb().select(docColumns).from(documents).where(eq(documents.applicationId, req.params.id)).orderBy(documents.uploadedAt));
+}));
+
+router.post("/applications/:id/documents", (req, res, next) => {
+  upload.single("file")(req, res, (err: unknown) => {
+    if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+      res.status(413).json({ error: "The file is larger than 4 MB. Upload a smaller or compressed copy." });
+      return;
+    }
+    next(err);
+  });
+}, wrap(async (req, res) => {
+  const type = String(req.body?.docType ?? "") as DocType;
+  if (!(DOC_TYPES as readonly string[]).includes(type)) {
+    res.status(400).json({ error: "Choose what kind of document this is." });
+    return;
+  }
+  if (!req.file) {
+    res.status(400).json({ error: "Choose a file to upload." });
+    return;
+  }
+  if (!FILE_TYPES.includes(req.file.mimetype)) {
+    res.status(400).json({ error: "Only PDF, PNG, JPEG and WEBP files are accepted." });
+    return;
+  }
+  const db = getDb();
+  const [app] = await db.select({ id: applications.id }).from(applications).where(eq(applications.id, req.params.id));
+  if (!app) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  const actor = actorOf(res).userId;
+  const [row] = await db
+    .insert(documents)
+    .values({
+      applicationId: app.id,
+      type,
+      filename: req.file.originalname.slice(0, 200),
+      storageKey: "postgres",
+      contentB64: req.file.buffer.toString("base64"),
+      contentType: req.file.mimetype,
+      sizeBytes: req.file.size,
+      uploadedBy: actor,
+    })
+    .returning(docColumns);
+  await audit(actor, "document.upload", "document", row.id, { type, applicationId: app.id });
+  res.status(201).json(row);
+}));
+
+router.get("/documents/:id/file", wrap(async (req, res) => {
+  const [row] = await getDb().select().from(documents).where(eq(documents.id, req.params.id));
+  if (!row?.contentB64) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  res.setHeader("Content-Type", row.contentType);
+  res.setHeader("Content-Disposition", `inline; filename="${encodeURIComponent(row.filename)}"`);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.send(Buffer.from(row.contentB64, "base64"));
+}));
+
+router.delete("/documents/:id", wrap(async (req, res) => {
+  const [row] = await getDb().delete(documents).where(eq(documents.id, req.params.id)).returning({ id: documents.id, type: documents.type });
+  if (!row) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  await audit(actorOf(res).userId, "document.delete", "document", row.id, { type: row.type });
+  res.status(204).end();
+}));
+
+router.post("/documents/:id/extract", wrap(async (req, res) => {
+  const db = getDb();
+  const [row] = await db.select().from(documents).where(eq(documents.id, req.params.id));
+  if (!row?.contentB64) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  if (!EXTRACTABLE[row.type as DocType]) {
+    res.status(400).json({ error: "This document type is not read automatically." });
+    return;
+  }
+  try {
+    const extracted = await extractFromDocument(row.type as DocType, row.contentType, row.contentB64);
+    await db.update(documents).set({ extracted }).where(eq(documents.id, row.id));
+    await audit(actorOf(res).userId, "document.extract", "document", row.id, { type: row.type });
+    res.json({ id: row.id, extracted });
+  } catch (e) {
+    if (e instanceof ExtractError) {
+      res.status(e.status).json({ error: e.message });
+      return;
+    }
+    throw e;
+  }
 }));
 
 // ---------- applications ----------

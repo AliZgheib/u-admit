@@ -1,0 +1,104 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { z } from "zod";
+import type { DocType } from "./config/program-config.js";
+
+// Reads one uploaded document and proposes facts. Nothing here is saved as a fact:
+// staff review the proposal and confirm it before the rules engine sees it.
+
+const transcriptSchema = z.object({
+  average: z.object({ value: z.number(), scale: z.enum(["percent", "gpa4"]) }).nullable(),
+  courses: z.array(
+    z.object({
+      code: z.string(),
+      title: z.string(),
+      percent: z.number().nullable(),
+      status: z.enum(["completed", "failed", "withdrawn", "in_progress"]),
+      term: z.string().nullable(),
+    }),
+  ),
+});
+
+const englishSchema = z.object({
+  test: z.enum(["ielts", "toefl", "duolingo"]),
+  overall: z.number(),
+  listening: z.number().nullable(),
+  reading: z.number().nullable(),
+  writing: z.number().nullable(),
+  speaking: z.number().nullable(),
+  testDate: z.string().nullable(),
+});
+
+const degreeSchema = z.object({
+  title: z.string(),
+  field: z.string(),
+  programYears: z.number().nullable(),
+});
+
+export const EXTRACTABLE: Partial<Record<DocType, z.ZodType>> = {
+  transcript: transcriptSchema,
+  english_test: englishSchema,
+  degree_certificate: degreeSchema,
+};
+
+const RULES = `You read one admission document and report only what it states.
+- Copy values exactly as written. Never guess, infer or fill a gap. When something is not stated, use null.
+- Do not judge the applicant or say whether requirements are met.`;
+
+const TASKS: Partial<Record<DocType, string>> = {
+  transcript: `This is an academic transcript. List every course attempt, one entry per line of the transcript. A course taken twice appears twice.
+- percent: the numeric grade only when the transcript shows a percentage. If it shows only a letter or a GPA value for that course, use null.
+- status: "failed" for a failing grade, "withdrawn" for W or similar, "in_progress" when there is no final grade yet, otherwise "completed".
+- average: the overall or cumulative average the transcript states. scale is "percent" when given as a percentage, "gpa4" when given as a GPA out of 4.0. Use null when no overall figure is stated.
+- term: the term or year if shown, otherwise null.`,
+  english_test: `This is an English test report. test is ielts, toefl or duolingo. overall is the overall score.
+listening, reading, writing and speaking are the four part scores when the report lists them, otherwise null.
+testDate is the test date as YYYY-MM-DD, or null if it is not shown.`,
+  degree_certificate: `This is a degree certificate or diploma. title is the degree name as written. field is the subject or major as written (an empty string if none is shown).
+programYears is the length of the program only if the document states it, otherwise null.`,
+};
+
+export class ExtractError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export async function extractFromDocument(type: DocType, contentType: string, base64: string): Promise<unknown> {
+  const schema = EXTRACTABLE[type];
+  const task = TASKS[type];
+  if (!schema || !task) throw new ExtractError(400, "This document type is not read automatically.");
+  if (!process.env.ANTHROPIC_API_KEY) throw new ExtractError(503, "Reading documents is not set up: ANTHROPIC_API_KEY is missing on the server.");
+
+  const client = new Anthropic();
+  const source =
+    contentType === "application/pdf"
+      ? ({ type: "document", source: { type: "base64", media_type: "application/pdf", data: base64 } } as const)
+      : ({
+          type: "image",
+          source: { type: "base64", media_type: contentType as "image/png" | "image/jpeg" | "image/webp", data: base64 },
+        } as const);
+
+  try {
+    const response = await client.messages.parse({
+      model: "claude-opus-5-5",
+      max_tokens: 16000,
+      system: RULES,
+      messages: [{ role: "user", content: [source, { type: "text", text: task }] }],
+      output_config: { format: zodOutputFormat(schema) },
+    });
+    if (response.stop_reason === "refusal") throw new ExtractError(422, "The model declined to read this document.");
+    if (response.stop_reason === "max_tokens") throw new ExtractError(422, "This document is too long to read in one pass.");
+    if (response.parsed_output == null) throw new ExtractError(422, "The document could not be read into the expected fields.");
+    return response.parsed_output;
+  } catch (e) {
+    if (e instanceof ExtractError) throw e;
+    if (e instanceof Anthropic.AuthenticationError) throw new ExtractError(503, "The server's Anthropic API key was rejected.");
+    if (e instanceof Anthropic.RateLimitError) throw new ExtractError(429, "The reading service is busy. Try again in a minute.");
+    if (e instanceof Anthropic.BadRequestError) throw new ExtractError(422, "The file could not be read. Check that it is a clear PDF or image.");
+    throw e;
+  }
+}
