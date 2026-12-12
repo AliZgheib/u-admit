@@ -191,3 +191,12 @@ td a { font-weight: 600; }
 @media (max-width: 600px) { .doc { grid-template-columns: minmax(0, 1fr); } }
 .checklist { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
 .read.used { border-left-color: var(--met); background: #f3faf6; }
+
+/* transcript summary and course modal */
+.courses-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+.modal-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(15, 28, 48, 0.45); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px; overflow-y: auto; }
+.modal { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); width: min(920px, 100%); box-shadow: 0 12px 40px rgba(15, 28, 48, 0.25); }
+.modal header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.modal header h2 { margin: 0; font-size: 18px; }
+.modal-body { padding: 16px 18px 20px; max-height: 72vh; overflow-y: auto; }
+.modal tr.flag td:first-child { box-shadow: inset 4px 0 0 var(--concern, #b7791f); }
