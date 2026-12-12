@@ -6,7 +6,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { UserButton, useOrganization } from "@clerk/nextjs";
 import { ApiError, useApi } from "@/lib/api";
 
-export type Me = { userId: string; orgId: string; role: "admin" | "reviewer" };
+export type Me = { userId: string; orgId: string; role: "admin" | "member" };
 const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext);
 
@@ -33,7 +33,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const links = [
     { href: "/", label: "Overview" },
     { href: "/applications", label: "Applications" },
-    ...(me?.role === "admin" ? [{ href: "/programs", label: "Programs" }, { href: "/team", label: "Team" }] : []),
+    { href: "/programs", label: "Programs" },
+    { href: "/team", label: "Team" },
   ];
 
   return (
@@ -53,7 +54,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           {organization && (
             <span className="org">
               {organization.name}
-              {me && <small>{me.role === "admin" ? "Admin" : "Reviewer"}</small>}
+              {me && <small>{me.role === "admin" ? "Admin" : "Member"}</small>}
             </span>
           )}
           <UserButton />

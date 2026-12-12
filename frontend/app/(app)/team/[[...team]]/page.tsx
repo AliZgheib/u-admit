@@ -4,12 +4,15 @@ import { OrganizationProfile } from "@clerk/nextjs";
 import { useMe } from "@/components/Shell";
 
 function Team() {
-  const me = useMe();
-  if (me?.role !== "admin") return <div className="msg err">Only an admin can manage the team.</div>;
+  const isAdmin = useMe()?.role === "admin";
+  // Clerk decides what each person may do here: a Member sees the list, an Admin can also invite and change roles.
   return (
     <>
       <h1>Team</h1>
-      <p className="sub">Invite staff by email and change who is an admin. An Admin can change programs and manage the team. A Member is a reviewer: they work on applications and record decisions.</p>
+      <p className="sub">
+        {isAdmin ? "Invite staff by email and change who is an admin. " : "The people at this university and their roles. Only an admin can invite people or change roles. "}
+        An Admin manages programs, the team and deleting applications. A Member works on applications and records decisions.
+      </p>
       <OrganizationProfile
         routing="path"
         path="/team"

@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { clerkMiddleware, getAuth } from "@clerk/express";
 
-export type Role = "admin" | "reviewer";
+export type Role = "admin" | "member";
 export interface Actor {
   userId: string;
   orgId: string; // the university the user is working in
@@ -15,7 +15,7 @@ export function actorOf(res: Response): Actor {
 }
 
 // Access comes from the user's membership of the active organization (a university): an organization
-// admin is an admin, any other member is a reviewer. A user with no active organization gets nothing.
+// admin is an admin, any other member is a member. A user with no active organization gets nothing.
 export function requireStaff(req: Request, res: Response, next: NextFunction) {
   const { userId, orgId, orgRole } = getAuth(req);
   if (!userId) {
@@ -26,7 +26,7 @@ export function requireStaff(req: Request, res: Response, next: NextFunction) {
     res.status(403).json({ error: "Choose a university from the menu at the top first." });
     return;
   }
-  res.locals.actor = { userId, orgId, role: orgRole === "org:admin" ? "admin" : "reviewer" } satisfies Actor;
+  res.locals.actor = { userId, orgId, role: orgRole === "org:admin" ? "admin" : "member" } satisfies Actor;
   next();
 }
 
