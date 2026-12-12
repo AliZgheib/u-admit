@@ -12,21 +12,28 @@ type DegreeRead = { title: string; field: string; programYears: number | null };
 
 const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
-// What the reader found, in words, so the reviewer can compare it with the document before using it.
-function describe(type: DocType, x: unknown): string[] {
+// What the reader found, as label and value pairs, so the reviewer can compare it with the document.
+function describe(type: DocType, x: unknown): [string, string][] {
   if (type === "transcript") {
     const t = x as TranscriptRead;
     return [
-      t.average ? `Average: ${t.average.value}${t.average.scale === "percent" ? "%" : " (GPA of 4.0)"}` : "No overall average found",
-      `${t.courses.length} courses read (${t.courses.filter((c) => c.status === "failed").length} failed, ${t.courses.filter((c) => c.status === "withdrawn").length} withdrawn)`,
+      ["Average", t.average ? `${t.average.value}${t.average.scale === "percent" ? "%" : " (GPA of 4.0)"}` : "not found"],
+      ["Courses read", String(t.courses.length)],
+      ["Failed", String(t.courses.filter((c) => c.status === "failed").length)],
+      ["Withdrawn", String(t.courses.filter((c) => c.status === "withdrawn").length)],
     ];
   }
   if (type === "english_test") {
     const e = x as EnglishRead;
-    return [`${e.test.toUpperCase()} overall ${e.overall}`, `Listening ${e.listening ?? "-"}, reading ${e.reading ?? "-"}, writing ${e.writing ?? "-"}, speaking ${e.speaking ?? "-"}`, `Test date ${e.testDate ?? "not found"}`];
+    const rows: [string, string][] = [["Test", e.test === "ielts" ? "IELTS" : e.test === "toefl" ? "TOEFL" : "Duolingo"], ["Overall", String(e.overall)]];
+    if (e.listening != null || e.reading != null || e.writing != null || e.speaking != null) {
+      rows.push(["Listening", String(e.listening ?? "-")], ["Reading", String(e.reading ?? "-")], ["Writing", String(e.writing ?? "-")], ["Speaking", String(e.speaking ?? "-")]);
+    }
+    rows.push(["Test date", e.testDate ?? "not found"]);
+    return rows;
   }
   const d = x as DegreeRead;
-  return [`${d.title}, ${d.field || "no field shown"}`, d.programYears ? `${d.programYears} years` : "Program length not stated. Check it in the Degree section."];
+  return [["Degree", d.title], ["Field", d.field || "not shown"], ["Program length", d.programYears ? `${d.programYears} years` : "not stated, check the Degree section"]];
 }
 
 // Puts a reading into the facts form. The reviewer still edits and confirms before evaluating.
@@ -143,30 +150,32 @@ export default function Documents({ applicationId, facts, setFacts }: { applicat
         {docs.length === 0 ? (
           <p className="hint" style={{ marginTop: 14 }}>No documents yet. Upload the transcript and the English test first. The tool reads them and fills in the facts below.</p>
         ) : (
-          <table style={{ marginTop: 14 }}>
-            <thead><tr><th>Type</th><th>File</th><th /></tr></thead>
-            <tbody>
-              {docs.map((d) => (
-                <tr key={d.id}>
-                  <td style={{ verticalAlign: "top" }}>{DOC_LABELS[d.type]}</td>
-                  <td>
-                    <button className="btn small" style={{ border: 0, padding: 0, background: "none", color: "var(--blue)" }} onClick={() => openFile(d.id).catch((e) => setMsg({ kind: "err", text: e.message }))}>{d.filename}</button>
-                    <div className="hint">{kb(d.sizeBytes)}</div>
-                    {d.extracted != null && READABLE.includes(d.type) && (
-                      <div className="msg info" style={{ margin: "8px 0 0" }}>
-                        {describe(d.type, d.extracted).map((l, i) => <div key={i}>{l}</div>)}
-                        <button className="btn small" style={{ marginTop: 8 }} onClick={() => { setFacts(applyReading(d.type, d.extracted, facts)); setMsg({ kind: "ok", text: "Filled in below. Check it against the document, fix anything wrong, then choose Save and evaluate." }); }}>Use these values</button>
-                      </div>
-                    )}
-                  </td>
-                  <td style={{ whiteSpace: "nowrap", verticalAlign: "top" }}>
-                    {READABLE.includes(d.type) && <button className="btn small" disabled={busy === d.id} onClick={() => read(d)}>{busy === d.id ? "Reading..." : d.extracted != null ? "Read again" : "Read with AI"}</button>}{" "}
-                    <button className="btn small" disabled={busy === d.id} onClick={() => remove(d)}>Remove</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ul className="docs">
+            {docs.map((d) => (
+              <li className="doc" key={d.id}>
+                <div className="doc-main">
+                  <div className="doc-type">{DOC_LABELS[d.type]}</div>
+                  <button className="doc-file" title={d.filename} onClick={() => openFile(d.id).catch((e) => setMsg({ kind: "err", text: e.message }))}>{d.filename}</button>
+                  <div className="hint">{kb(d.sizeBytes)}</div>
+                </div>
+                <div className="doc-actions">
+                  {READABLE.includes(d.type) && <button className="btn small" disabled={busy === d.id} onClick={() => read(d)}>{busy === d.id ? "Reading..." : d.extracted != null ? "Read again" : "Read with AI"}</button>}
+                  <button className="btn small danger" disabled={busy === d.id} onClick={() => remove(d)}>Remove</button>
+                </div>
+                {d.extracted != null && READABLE.includes(d.type) && (
+                  <div className="read">
+                    <div className="read-title">Read by AI. Check it against the document before using it.</div>
+                    <dl>
+                      {describe(d.type, d.extracted).map(([k, v]) => (
+                        <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
+                      ))}
+                    </dl>
+                    <button className="btn small primary" onClick={() => { setFacts(applyReading(d.type, d.extracted, facts)); setMsg({ kind: "ok", text: "Filled in below. Check it against the document, fix anything wrong, then choose Save and evaluate." }); }}>Use these values</button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </div>
