@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConfirm } from "@/components/Confirm";
 import { json, useApi, useOpenFile } from "@/lib/api";
-import { DOC_LABELS, DOC_TYPES, type Course, type DocType, type DocumentRow, type EnglishResult, type Facts, type Requirement } from "@/lib/types";
+import { DOC_LABELS, DOC_TYPES, type Course, type DocType, type DocumentRow, type EnglishResult, type Facts } from "@/lib/types";
 
 const READABLE: DocType[] = ["transcript", "english_test", "degree_certificate"];
 
@@ -81,7 +81,6 @@ export default function Documents({
   applicantName,
   facts,
   setFacts,
-  requirements,
   onChanged,
   onCount,
 }: {
@@ -89,7 +88,6 @@ export default function Documents({
   applicantName: string;
   facts: Facts;
   setFacts: (f: Facts) => void;
-  requirements: Record<DocType, Requirement> | null;
   onChanged: () => void;
   onCount?: (n: number) => void;
 }) {
@@ -101,6 +99,7 @@ export default function Documents({
   const [fileKey, setFileKey] = useState(0);
   const [busy, setBusy] = useState<string>("");
   const [phase, setPhase] = useState("");
+  const [readingId, setReadingId] = useState("");
   const factsRef = useRef(facts);
   factsRef.current = facts;
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
@@ -162,21 +161,19 @@ export default function Documents({
 
   // Reads one file and adds what it found to the form. The reviewer checks the values on the next step.
   async function readAndAdd(row: DocumentRow, lead: string) {
-    setPhase("Reading...");
+    setPhase("");
+    setReadingId(row.id);
     let reading: DocumentRow;
     try {
       const r = await api<{ extracted: unknown; holderName: string | null; nameCheck: DocumentRow["nameCheck"] }>(`/documents/${row.id}/extract`, json("POST", {}));
       reading = { ...row, extracted: r.extracted, holderName: r.holderName, nameCheck: r.nameCheck } as DocumentRow;
     } catch (e) {
+      setReadingId("");
       await load();
       setMsg({ kind: "err", text: `${lead}The document could not be read: ${e instanceof Error ? e.message : "unknown error"}. Choose Read with AI to try again.` });
       return;
     }
-    if (reading.nameCheck === "mismatch") {
-      await load();
-      setMsg({ kind: "err", text: `${lead}The name on the document (${reading.holderName}) does not match the applicant (${applicantName}). The values were not added to the form. If the document is right, choose Add anyway.` });
-      return;
-    }
+    setReadingId("");
     const { used, skipped } = await addToForm([reading]);
     await load();
     if (skipped.length) setMsg({ kind: "err", text: `${lead}The test date was not found in the document, so enter this result by hand on the next step.` });
@@ -204,6 +201,7 @@ export default function Documents({
     } finally {
       setBusy("");
       setPhase("");
+      setReadingId("");
     }
   }
 
@@ -257,8 +255,6 @@ export default function Documents({
   }
 
   const viewing = docs.find((d) => d.id === viewId) ?? null;
-  const have = new Set(docs.map((d) => d.type));
-  const stillNeeded = requirements ? DOC_TYPES.filter((t) => requirements[t] === "required" && !have.has(t)) : [];
 
   return (
     <div className="panel">
@@ -266,9 +262,6 @@ export default function Documents({
       <div className="body">
         {confirmDialog}
         {msg && <div className={`msg ${msg.kind}`}>{msg.text}</div>}
-        {stillNeeded.length > 0 && docs.length > 0 && (
-          <p className="still-needed">Still needed: {stillNeeded.map((t) => DOC_LABELS[t]).join(", ")}</p>
-        )}
         <div className="upload">
           <div><label htmlFor="doc-type">Document type</label>
             <select id="doc-type" value={type} onChange={(e) => setType(e.target.value as DocType)}>
@@ -280,7 +273,7 @@ export default function Documents({
               <span className={file ? "" : "none"} title={file?.name}>{file ? file.name : "No file chosen"}</span>
             </div>
             <input id="doc-file" className="sr-only" key={fileKey} type="file" accept="application/pdf,image/png,image/jpeg,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
-          <button className="btn primary" disabled={!file || busy === "upload"} onClick={upload}>{busy === "upload" ? phase : "Upload"}</button>
+          <button className="btn primary" disabled={!file || busy === "upload"} onClick={upload}>{phase || "Upload"}</button>
         </div>
         {docs.length === 0 ? (
           <p className="hint" style={{ marginTop: 14 }}>No documents yet. Upload the transcript and the English test first. The tool reads each one and fills in the facts for you to check.</p>
@@ -293,14 +286,14 @@ export default function Documents({
                   <button className="doc-file" title={d.filename} onClick={() => openFile(d.id).catch((e) => setMsg({ kind: "err", text: e.message }))}>{d.filename}</button>
                   <div className="hint">
                     {kb(d.sizeBytes)}
-                    {READABLE.includes(d.type) && <span className={`state ${d.confirmed ? "used" : ""}`}>{d.extracted == null ? "Not read yet" : d.confirmed ? "Added to the form" : "Not added yet"}</span>}
+                    {READABLE.includes(d.type) && readingId === d.id && <span className="state reading">Reading...</span>}
                     {d.nameCheck === "mismatch" && <span className="state bad">Name does not match</span>}
                     {d.nameCheck === "unknown" && <span className="state">No name found</span>}
                   </div>
                   {d.nameCheck === "mismatch" && <div className="name-note">Name on the document: {d.holderName}. Applicant: {applicantName}.</div>}
                 </div>
                 <div className="doc-actions">
-                  {READABLE.includes(d.type) && d.extracted != null && !d.confirmed && <button className="btn small primary" disabled={busy !== ""} onClick={() => apply([d])}>{d.nameCheck === "mismatch" ? "Add anyway" : "Add to the form"}</button>}
+                  {READABLE.includes(d.type) && d.extracted != null && !d.confirmed && <button className="btn small primary" disabled={busy !== ""} onClick={() => apply([d])}>Add to the form</button>}
                   {READABLE.includes(d.type) && d.extracted != null && <button className="btn small" onClick={() => setViewId(d.id)}>View reading</button>}
                   {READABLE.includes(d.type) && <button className="btn small" disabled={busy !== ""} onClick={() => read(d)}>{busy === d.id ? "Reading..." : d.extracted != null ? "Read again" : "Read with AI"}</button>}
                   <button className="btn small danger" disabled={busy !== ""} onClick={() => remove(d)}>Remove</button>
@@ -327,7 +320,7 @@ export default function Documents({
               </dl>
               <div className="row" style={{ marginTop: 16 }}>
                 <div className="fit"><button className="btn small" onClick={() => openFile(viewing.id).catch((e) => setMsg({ kind: "err", text: e.message }))}>Open the document</button></div>
-                {!viewing.confirmed && <div className="fit"><button className="btn small primary" disabled={busy !== ""} onClick={async () => { await apply([viewing]); setViewId(null); }}>{viewing.nameCheck === "mismatch" ? "Add anyway" : "Add to the form"}</button></div>}
+                {!viewing.confirmed && <div className="fit"><button className="btn small primary" disabled={busy !== ""} onClick={async () => { await apply([viewing]); setViewId(null); }}>Add to the form</button></div>}
               </div>
             </div>
           </div>

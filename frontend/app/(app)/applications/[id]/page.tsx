@@ -11,13 +11,11 @@ import {
   OUTCOME_LABELS,
   type ApplicationRow,
   type Course,
-  type DocType,
   type DecisionRow,
   type EnglishResult,
   type EvaluationRow,
   type Facts,
   type Outcome,
-  type Requirement,
   type TestKey,
 } from "@/lib/types";
 
@@ -62,7 +60,6 @@ function Page_() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [coursesOpen]);
-  const [requirements, setRequirements] = useState<Record<DocType, Requirement> | null>(null);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [paste, setPaste] = useState("");
@@ -72,13 +69,12 @@ function Page_() {
 
   const load = useCallback(async () => {
     try {
-      const d = await api<{ application: ApplicationRow; program: { id: string; name: string; documents: Record<DocType, Requirement>; statementMinWords: number } | null; evaluations: EvaluationRow[]; decisions: DecisionRow[] }>(`/applications/${id}`);
+      const d = await api<{ application: ApplicationRow; program: { id: string; name: string; statementMinWords: number } | null; evaluations: EvaluationRow[]; decisions: DecisionRow[] }>(`/applications/${id}`);
       setApp(d.application);
       setFacts(d.application.facts);
       setEvals(d.evaluations);
       setDecs(d.decisions);
       setProgramName(d.program?.name ?? "");
-      setRequirements(d.program?.documents ?? null);
       setStatementMinWords(d.program?.statementMinWords ?? 0);
       if (!stepStarted.current) {
         stepStarted.current = true;
@@ -182,7 +178,7 @@ function Page_() {
 
       {step === 0 && (
         <>
-          <Documents applicationId={id} applicantName={app.applicantName} facts={facts} setFacts={setFacts} requirements={requirements} onChanged={load} onCount={setDocCount} />
+          <Documents applicationId={id} applicantName={app.applicantName} facts={facts} setFacts={setFacts} onChanged={load} onCount={setDocCount} />
         </>
       )}
       {step === 1 && (

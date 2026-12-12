@@ -326,3 +326,5 @@ a.stat:hover { background: #f3f5f8; text-decoration: none; }
 /* name check */
 .doc .state.bad { background: var(--bad-bg); color: var(--bad); font-weight: 600; }
 .name-note { margin-top: 4px; font-size: 13px; color: var(--bad); }
+
+.doc .state.reading { background: #e2ebf8; color: var(--blue); }
