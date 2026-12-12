@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_CONFIG, programConfigSchema, type ProgramConfig } from "../config/program-config.js";
-import { percentToGpa, GRADING_SCALES } from "../config/grading-scales.js";
 import { evaluate } from "./evaluate.js";
 import type { Course, Facts } from "./types.js";
 
@@ -14,8 +13,7 @@ const facts: Facts = {
   documents: ["transcript", "degree_certificate", "statement", "english_test", "reference_letter", "resume", "recognition_letter"],
   degree: { title: "Bachelor of Science", field: "Computer Science", programYears: 4, recognizedYears: 3 },
   transcript: {
-    gradingScaleId: "liu",
-    cumulativeGpa: 3.37,
+    average: { value: 3.37, scale: "gpa4" },
     courses: [
       course("CSCI250", "Introduction to Programming", null, "withdrawn"),
       course("CSCI300", "Intermediate Programming with Objects", 55, "failed"),
@@ -50,22 +48,24 @@ test("default settings are valid", () => {
   programConfigSchema.parse(DEFAULT_CONFIG);
 });
 
-test("grading scale: 60% is 1.0, 70% is 2.0, 90% is 4.0", () => {
-  const s = GRADING_SCALES.liu;
-  assert.equal(percentToGpa(s, 70), 2);
-  assert.equal(percentToGpa(s, 60), 1);
-  assert.equal(percentToGpa(s, 80), 3);
-  assert.equal(percentToGpa(s, 95), 4);
-  assert.equal(percentToGpa(s, 40), 0);
-});
-
-test("average: GPA 3.37 meets 70% on the LIU scale", () => {
+test("average: a GPA of 3.37 meets the default 4.0 equivalent of 3.0", () => {
   assert.equal(get(evaluate(DEFAULT_CONFIG, facts, asOf), "average").status, "met");
 });
 
-test("average: raising the minimum to 85% flags it", () => {
-  const e = evaluate(withCfg((c) => (c.average.minPercent = 85)), facts, asOf);
+test("average: raising the 4.0 equivalent to 3.5 flags a GPA of 3.37", () => {
+  const e = evaluate(withCfg((c) => (c.average.minGpa4 = 3.5)), facts, asOf);
   assert.equal(get(e, "average").status, "concern");
+});
+
+test("average: a percentage is compared with the percentage minimum", () => {
+  const f: Facts = { ...facts, transcript: { ...facts.transcript!, average: { value: 68, scale: "percent" } } };
+  assert.equal(get(evaluate(DEFAULT_CONFIG, f, asOf), "average").status, "concern");
+  assert.equal(get(evaluate(withCfg((c) => (c.average.minPercent = 65)), f, asOf), "average").status, "met");
+});
+
+test("average: no average entered is missing", () => {
+  const f: Facts = { ...facts, transcript: { ...facts.transcript!, average: undefined } };
+  assert.equal(get(evaluate(DEFAULT_CONFIG, f, asOf), "average").status, "missing");
 });
 
 test("cs grades: latest attempt counts, so the retaken fail is not counted", () => {

@@ -10,6 +10,7 @@ export const programs = pgTable("programs", {
   config: jsonb("config").$type<ProgramConfig>().notNull(),
   version: integer("version").notNull().default(1),
   updatedBy: text("updated_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

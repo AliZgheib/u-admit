@@ -8,6 +8,13 @@
       "when": 1797027079317,
       "tag": "0000_square_meteorite",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797030835002,
+      "tag": "0001_exotic_husk",
+      "breakpoints": true
     }
   ]
 }

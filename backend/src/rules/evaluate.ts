@@ -4,7 +4,6 @@ import {
   type DocType,
   type ProgramConfig,
 } from "../config/program-config.js";
-import { GRADING_SCALES, percentToGpa } from "../config/grading-scales.js";
 import type { Course, EnglishResult, Evaluation, Facts, RuleResult, Status } from "./types.js";
 
 const lc = (s: string) => s.toLowerCase();
@@ -64,30 +63,24 @@ function degreeRule(cfg: ProgramConfig, facts: Facts): RuleResult {
 // ---------- average ----------
 function averageRule(cfg: ProgramConfig, facts: Facts): RuleResult {
   const rule = `Average of at least ${cfg.average.minPercent}%`;
-  const t = facts.transcript;
-  if (!t || t.cumulativeGpa === undefined) {
-    return result({ id: "average", label: "Academic average", rule, status: "missing", value: "no average found" });
-  }
-  const scale = GRADING_SCALES[t.gradingScaleId];
-  if (!scale) {
+  const avg = facts.transcript?.average;
+  if (!avg) return result({ id: "average", label: "Academic average", rule, status: "missing", value: "no average found" });
+  if (avg.scale === "percent") {
     return result({
       id: "average",
       label: "Academic average",
       rule,
-      status: "concern",
-      value: `GPA ${t.cumulativeGpa}`,
-      notes: [`No grading scale named "${t.gradingScaleId}". An admin needs to add it.`],
+      status: avg.value >= cfg.average.minPercent ? "met" : "concern",
+      value: `${avg.value}%`,
     });
   }
-  const minGpa = percentToGpa(scale, cfg.average.minPercent);
-  const ok = t.cumulativeGpa >= minGpa;
   return result({
     id: "average",
     label: "Academic average",
     rule,
-    status: ok ? "met" : "concern",
-    value: `GPA ${t.cumulativeGpa} of ${scale.maxGpa}`,
-    notes: [`On this scale ${cfg.average.minPercent}% is a GPA of ${minGpa.toFixed(2)}.`],
+    status: avg.value >= cfg.average.minGpa4 ? "met" : "concern",
+    value: `GPA ${avg.value} of 4.0`,
+    notes: [`The program treats ${cfg.average.minPercent}% as a GPA of ${cfg.average.minGpa4} on a 4.0 scale. Universities convert differently, so check it.`],
   });
 }
 

@@ -36,8 +36,9 @@ export const factsSchema: z.ZodType<Facts> = z.object({
     .optional(),
   transcript: z
     .object({
-      gradingScaleId: z.string().min(1),
-      cumulativeGpa: z.number().min(0).optional(),
+      average: z
+        .object({ value: z.number().min(0).max(100), scale: z.enum(["percent", "gpa4"]) })
+        .optional(),
       courses: z.array(course),
     })
     .optional(),

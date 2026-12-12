@@ -27,8 +27,8 @@ export interface Facts {
     recognizedYears?: number; // when a recognition letter states a different length
   };
   transcript?: {
-    gradingScaleId: string;
-    cumulativeGpa?: number;
+    // The overall average as the transcript states it: a percentage, or a GPA out of 4.0.
+    average?: { value: number; scale: "percent" | "gpa4" };
     courses: Course[];
   };
   english: EnglishResult[];
