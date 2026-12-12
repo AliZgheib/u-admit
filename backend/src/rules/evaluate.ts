@@ -42,10 +42,7 @@ function degreeRule(cfg: ProgramConfig, facts: Facts): RuleResult {
   const d = facts.degree;
   if (!d) return result({ id: "degree", label: "Degree", rule, status: "missing", value: "no degree information" });
   const notes: string[] = [];
-  const years = cfg.degree.useRecognizedYears && d.recognizedYears ? d.recognizedYears : d.programYears;
-  if (cfg.degree.useRecognizedYears && d.recognizedYears && d.recognizedYears !== d.programYears) {
-    notes.push(`The recognition letter states ${d.recognizedYears} years. The program length is ${d.programYears} years.`);
-  }
+  const years = d.programYears;
   const related = cfg.degree.relatedFields.some((f) => lc(d.field).includes(lc(f)));
   if (!related) notes.push(`Field "${d.field}" is not in the list of related fields.`);
   if (years < cfg.degree.minYears) notes.push(`Counted as ${years} years, below the ${cfg.degree.minYears} required.`);

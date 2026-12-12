@@ -24,7 +24,6 @@ export interface Facts {
     title: string;
     field: string;
     programYears: number;
-    recognizedYears?: number; // when a recognition letter states a different length
   };
   transcript?: {
     // The overall average as the transcript states it: a percentage, or a GPA out of 4.0.

@@ -50,8 +50,6 @@ export const programConfigSchema = z.object({
   }),
   degree: z.object({
     minYears: z.number().int().min(1).max(8),
-    // When a recognition letter states a different length, use that length instead.
-    useRecognizedYears: z.boolean(),
     relatedFields: z.array(z.string().min(1)),
   }),
   average: z.object({
@@ -117,7 +115,6 @@ export const DEFAULT_CONFIG: ProgramConfig = {
   },
   degree: {
     minYears: 4,
-    useRecognizedYears: true, // default
     relatedFields: [
       "computer science",
       "software engineering",

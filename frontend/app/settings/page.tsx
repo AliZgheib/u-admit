@@ -194,10 +194,6 @@ function Settings() {
               <div><label>Grade threshold (%)</label><input type="number" value={c.csGrades.threshold} onChange={(e) => upd({ csGrades: { ...c.csGrades, threshold: num(e.target.value) } })} /></div>
               <div><label>CS grades allowed below it</label><input type="number" value={c.csGrades.maxBelow} onChange={(e) => upd({ csGrades: { ...c.csGrades, maxBelow: num(e.target.value) } })} /></div>
             </div>
-            <label className="inline" style={{ margin: "12px 0" }}>
-              <input type="checkbox" checked={c.degree.useRecognizedYears} onChange={(e) => upd({ degree: { ...c.degree, useRecognizedYears: e.target.checked } })} />
-              Use the degree length stated in a recognition letter when there is one
-            </label>
             <div className="row">
               <div><label>Which attempt counts for a retaken course</label>
                 <select value={c.csGrades.retakePolicy} onChange={(e) => upd({ csGrades: { ...c.csGrades, retakePolicy: e.target.value as ProgramConfig["csGrades"]["retakePolicy"] } })}>

@@ -11,7 +11,7 @@ const course = (code: string, title: string, percent: number | null, status: Cou
 
 const facts: Facts = {
   documents: ["transcript", "degree_certificate", "statement", "english_test", "reference_letter", "resume", "recognition_letter"],
-  degree: { title: "Bachelor of Science", field: "Computer Science", programYears: 4, recognizedYears: 3 },
+  degree: { title: "Bachelor of Science", field: "Computer Science", programYears: 4 },
   transcript: {
     average: { value: 3.37, scale: "gpa4" },
     courses: [
@@ -130,15 +130,11 @@ test("english: no result at all is missing", () => {
   assert.equal(get(e, "english").status, "missing");
 });
 
-test("degree: a recognition letter that says 3 years is flagged against a 4-year rule", () => {
-  const r = get(evaluate(DEFAULT_CONFIG, facts, asOf), "degree");
+test("degree: a 4-year related degree meets the rule, and asking for 5 years flags it", () => {
+  assert.equal(get(evaluate(DEFAULT_CONFIG, facts, asOf), "degree").status, "met");
+  const r = get(evaluate(withCfg((c) => (c.degree.minYears = 5)), facts, asOf), "degree");
   assert.equal(r.status, "concern");
-  assert.match(r.notes.join(" "), /3 years/);
-});
-
-test("degree: ignoring recognized years or accepting 3-year degrees meets it", () => {
-  assert.equal(get(evaluate(withCfg((c) => (c.degree.useRecognizedYears = false)), facts, asOf), "degree").status, "met");
-  assert.equal(get(evaluate(withCfg((c) => (c.degree.minYears = 3)), facts, asOf), "degree").status, "met");
+  assert.match(r.notes.join(" "), /below the 5 required/);
 });
 
 test("letters: asking for three flags two, asking for an academic one is met", () => {

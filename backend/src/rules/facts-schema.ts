@@ -31,7 +31,6 @@ export const factsSchema: z.ZodType<Facts> = z.object({
       title: z.string().min(1),
       field: z.string().min(1),
       programYears: z.number().int().min(1).max(10),
-      recognizedYears: z.number().int().min(1).max(10).optional(),
     })
     .optional(),
   transcript: z

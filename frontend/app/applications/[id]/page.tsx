@@ -158,7 +158,6 @@ function Page_() {
               <div><label>Degree</label><input value={facts.degree?.title ?? ""} onChange={(e) => set({ degree: { programYears: 4, field: "", ...facts.degree, title: e.target.value } })} placeholder="Bachelor of Science" /></div>
               <div><label>Field</label><input value={facts.degree?.field ?? ""} onChange={(e) => set({ degree: { programYears: 4, title: "", ...facts.degree, field: e.target.value } })} placeholder="Computer Science" /></div>
               <div><label>Program years</label><input type="number" value={facts.degree?.programYears ?? ""} onChange={(e) => set({ degree: { title: "", field: "", ...facts.degree, programYears: num(e.target.value) ?? 4 } })} /></div>
-              <div><label>Years stated in recognition letter</label><input type="number" value={facts.degree?.recognizedYears ?? ""} onChange={(e) => set({ degree: { title: "", field: "", programYears: 4, ...facts.degree, recognizedYears: num(e.target.value) } })} placeholder="optional" /></div>
             </div>
           </div>
 

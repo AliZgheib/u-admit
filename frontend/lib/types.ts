@@ -35,7 +35,7 @@ export interface EnglishSetting {
 export interface ProgramConfig {
   programName: string;
   documents: Record<DocType, Requirement>;
-  degree: { minYears: number; useRecognizedYears: boolean; relatedFields: string[] };
+  degree: { minYears: number; relatedFields: string[] };
   average: { minPercent: number; minGpa4: number };
   csGrades: { threshold: number; maxBelow: number; csCodePrefixes: string[]; retakePolicy: "latest" | "best" | "all" };
   coreCourses: { minPercent: number; maxMissing: number; categories: { id: string; label: string; keywords: string[] }[] };
@@ -61,7 +61,7 @@ export interface EnglishResult {
 
 export interface Facts {
   documents: DocType[];
-  degree?: { title: string; field: string; programYears: number; recognizedYears?: number };
+  degree?: { title: string; field: string; programYears: number };
   transcript?: { average?: { value: number; scale: "percent" | "gpa4" }; courses: Course[] };
   english: EnglishResult[];
   statement?: { wordCount: number };
