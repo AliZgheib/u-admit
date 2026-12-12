@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Shell from "@/components/Shell";
 import { useApi } from "@/lib/api";
 import { OUTCOME_LABELS, type Analytics, type Outcome } from "@/lib/types";
 
@@ -69,5 +68,5 @@ function View() {
 }
 
 export default function Page() {
-  return <Shell><View /></Shell>;
+  return <View />;
 }

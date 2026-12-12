@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import Shell, { useMe } from "@/components/Shell";
+import { useMe } from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
 import type { Analytics, ApplicationListItem, ApplicationRow, ProgramRow } from "@/lib/types";
 
@@ -134,8 +134,6 @@ function Dashboard() {
 
 export default function Page() {
   return (
-    <Shell>
-      <Dashboard />
-    </Shell>
+    <Dashboard />
   );
 }

@@ -3,7 +3,6 @@
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import Documents from "@/components/Documents";
-import Shell from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
 import {
   OUTCOMES,
@@ -303,5 +302,5 @@ function Page_() {
 }
 
 export default function Page() {
-  return <Shell><Page_ /></Shell>;
+  return <Page_ />;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Shell, { useMe } from "@/components/Shell";
+import { useMe } from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
 import { DOC_LABELS, DOC_TYPES, type ProgramConfig, type ProgramRow, type Requirement, type TestKey } from "@/lib/types";
 
@@ -246,5 +246,5 @@ function Settings() {
 }
 
 export default function Page() {
-  return <Shell><Settings /></Shell>;
+  return <Settings />;
 }

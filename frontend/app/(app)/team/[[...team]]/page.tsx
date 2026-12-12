@@ -1,7 +1,7 @@
 "use client";
 
 import { OrganizationProfile } from "@clerk/nextjs";
-import Shell, { useMe } from "@/components/Shell";
+import { useMe } from "@/components/Shell";
 
 function Team() {
   const me = useMe();
@@ -20,5 +20,5 @@ function Team() {
 }
 
 export default function Page() {
-  return <Shell><Team /></Shell>;
+  return <Team />;
 }
