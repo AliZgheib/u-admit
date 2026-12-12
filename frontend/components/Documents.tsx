@@ -78,6 +78,7 @@ function overwrites(type: DocType, facts: Facts, docId: string): boolean {
 
 export default function Documents({
   applicationId,
+  applicantName,
   facts,
   setFacts,
   requirements,
@@ -85,6 +86,7 @@ export default function Documents({
   onCount,
 }: {
   applicationId: string;
+  applicantName: string;
   facts: Facts;
   setFacts: (f: Facts) => void;
   requirements: Record<DocType, Requirement> | null;
@@ -163,11 +165,16 @@ export default function Documents({
     setPhase("Reading...");
     let reading: DocumentRow;
     try {
-      const r = await api<{ extracted: unknown }>(`/documents/${row.id}/extract`, json("POST", {}));
-      reading = { ...row, extracted: r.extracted } as DocumentRow;
+      const r = await api<{ extracted: unknown; holderName: string | null; nameCheck: DocumentRow["nameCheck"] }>(`/documents/${row.id}/extract`, json("POST", {}));
+      reading = { ...row, extracted: r.extracted, holderName: r.holderName, nameCheck: r.nameCheck } as DocumentRow;
     } catch (e) {
       await load();
       setMsg({ kind: "err", text: `${lead}The document could not be read: ${e instanceof Error ? e.message : "unknown error"}. Choose Read with AI to try again.` });
+      return;
+    }
+    if (reading.nameCheck === "mismatch") {
+      await load();
+      setMsg({ kind: "err", text: `${lead}The name on the document (${reading.holderName}) does not match the applicant (${applicantName}). The values were not added to the form. If the document is right, choose Add anyway.` });
       return;
     }
     const { used, skipped } = await addToForm([reading]);
@@ -287,10 +294,13 @@ export default function Documents({
                   <div className="hint">
                     {kb(d.sizeBytes)}
                     {READABLE.includes(d.type) && <span className={`state ${d.confirmed ? "used" : ""}`}>{d.extracted == null ? "Not read yet" : d.confirmed ? "Added to the form" : "Not added yet"}</span>}
+                    {d.nameCheck === "mismatch" && <span className="state bad">Name does not match</span>}
+                    {d.nameCheck === "unknown" && <span className="state">No name found</span>}
                   </div>
+                  {d.nameCheck === "mismatch" && <div className="name-note">Name on the document: {d.holderName}. Applicant: {applicantName}.</div>}
                 </div>
                 <div className="doc-actions">
-                  {READABLE.includes(d.type) && d.extracted != null && !d.confirmed && <button className="btn small primary" disabled={busy !== ""} onClick={() => apply([d])}>Add to the form</button>}
+                  {READABLE.includes(d.type) && d.extracted != null && !d.confirmed && <button className="btn small primary" disabled={busy !== ""} onClick={() => apply([d])}>{d.nameCheck === "mismatch" ? "Add anyway" : "Add to the form"}</button>}
                   {READABLE.includes(d.type) && d.extracted != null && <button className="btn small" onClick={() => setViewId(d.id)}>View reading</button>}
                   {READABLE.includes(d.type) && <button className="btn small" disabled={busy !== ""} onClick={() => read(d)}>{busy === d.id ? "Reading..." : d.extracted != null ? "Read again" : "Read with AI"}</button>}
                   <button className="btn small danger" disabled={busy !== ""} onClick={() => remove(d)}>Remove</button>
@@ -311,13 +321,13 @@ export default function Documents({
               <p className="hint" style={{ marginTop: 0 }}>{viewing.filename}</p>
               <div className="read-title">{viewing.confirmed ? "These values are in the form. Choose Read again on the document to refresh them." : "Read by AI, not in the form yet. Check it against the document before adding it."}</div>
               <dl className="read-grid">
-                {describe(viewing.type, viewing.extracted).map(([k, v]) => (
+                {[...describe(viewing.type, viewing.extracted), ...(viewing.nameCheck ? [["Name on the document", viewing.holderName ?? "not shown"] as [string, string]] : [])].map(([k, v]) => (
                   <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
                 ))}
               </dl>
               <div className="row" style={{ marginTop: 16 }}>
                 <div className="fit"><button className="btn small" onClick={() => openFile(viewing.id).catch((e) => setMsg({ kind: "err", text: e.message }))}>Open the document</button></div>
-                {!viewing.confirmed && <div className="fit"><button className="btn small primary" disabled={busy !== ""} onClick={async () => { await apply([viewing]); setViewId(null); }}>Add to the form</button></div>}
+                {!viewing.confirmed && <div className="fit"><button className="btn small primary" disabled={busy !== ""} onClick={async () => { await apply([viewing]); setViewId(null); }}>{viewing.nameCheck === "mismatch" ? "Add anyway" : "Add to the form"}</button></div>}
               </div>
             </div>
           </div>

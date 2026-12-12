@@ -172,3 +172,26 @@ test("documents: switching a document off removes it from the checklist", () => 
 test("settings: an invalid value is rejected", () => {
   assert.throws(() => programConfigSchema.parse({ ...DEFAULT_CONFIG, letters: { minCount: 9 } }));
 });
+
+test("names: no check when nothing was read", () => {
+  assert.equal(evaluate(DEFAULT_CONFIG, facts, asOf).results.find((r) => r.id === "names"), undefined);
+});
+
+test("names: matching names pass", () => {
+  const f = { ...facts, documentNames: [{ type: "english_test" as const, filename: "ielts.pdf", holderName: "ALI ZGHEIB", status: "match" as const }] };
+  const r = get(evaluate(DEFAULT_CONFIG, f, asOf), "names");
+  assert.equal(r.status, "met");
+  assert.match(r.value, /1 document/);
+});
+
+test("names: a different name needs review and names the file", () => {
+  const f = { ...facts, documentNames: [{ type: "english_test" as const, filename: "ielts.pdf", holderName: "Priya Shah", status: "mismatch" as const }] };
+  const r = get(evaluate(DEFAULT_CONFIG, f, asOf), "names");
+  assert.equal(r.status, "concern");
+  assert.match(r.notes[0], /ielts\.pdf\): Priya Shah/);
+});
+
+test("names: a document with no readable name needs review", () => {
+  const f = { ...facts, documentNames: [{ type: "transcript" as const, filename: "t.pdf", holderName: null, status: "unknown" as const }] };
+  assert.equal(get(evaluate(DEFAULT_CONFIG, f, asOf), "names").status, "unclear");
+});

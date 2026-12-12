@@ -161,6 +161,10 @@ export interface DocumentRow {
   contentType: string;
   sizeBytes: number;
   extracted: unknown;
+  // The name the reader found on the document, and how it compares with the applicant. nameCheck is null
+  // when the file was not read, or was read before names were captured.
+  holderName?: string | null;
+  nameCheck?: "match" | "mismatch" | "unknown" | null;
   confirmed: boolean;
   uploadedAt: string;
 }

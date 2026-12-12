@@ -10,6 +10,7 @@ import { DOC_TYPES, type DocType } from "./config/program-config.js";
 import { EXTRACTABLE, ExtractError, extractFromDocument } from "./extract.js";
 import { applicationInOrg, documentInOrg, evaluationInOrg, orgApplications, orgPrograms, programInOrg } from "./scope.js";
 import { evaluate } from "./rules/evaluate.js";
+import { nameMatch } from "./names.js";
 import type { Facts } from "./rules/types.js";
 import { emptyFacts, factsSchema } from "./rules/facts-schema.js";
 
@@ -27,15 +28,28 @@ async function audit(actor: string, action: string, entity: string, entityId?: s
 
 // The uploaded files decide which documents were received and how many letters there are. Staff do not
 // tick these by hand. Everything else in the facts is what staff confirmed.
-async function effectiveFacts(app: { id: string; facts: Facts }): Promise<Facts> {
-  const rows = await getDb().select({ type: documents.type }).from(documents).where(eq(documents.applicationId, app.id));
+// The name the reader found on a document, and whether it matches the applicant. nameCheck is null for a
+// file that was not read, or was read before names were captured.
+function withNameCheck<T extends { extracted: unknown }>(row: T, applicantName: string) {
+  const ex = row.extracted as { holderName?: string | null } | null;
+  const read = ex != null && typeof ex === "object" && "holderName" in ex;
+  return { ...row, holderName: read ? (ex.holderName ?? null) : null, nameCheck: read ? nameMatch(applicantName, ex.holderName) : null };
+}
+
+async function effectiveFacts(app: { id: string; facts: Facts; applicantName: string }): Promise<Facts> {
+  const rows = await getDb().select({ type: documents.type, filename: documents.filename, extracted: documents.extracted }).from(documents).where(eq(documents.applicationId, app.id));
   const types = rows.map((r) => r.type as DocType);
+  const documentNames = rows.flatMap((r) => {
+    const c = withNameCheck(r, app.applicantName);
+    return c.nameCheck ? [{ type: r.type as DocType, filename: r.filename, holderName: c.holderName, status: c.nameCheck }] : [];
+  });
   const received = [...new Set(types)];
   const letters = types.filter((t) => t === "reference_letter").map(() => ({}));
   return {
     ...app.facts,
     documents: received,
     letters,
+    documentNames,
     statement: received.includes("statement") ? { wordCount: app.facts.statement?.wordCount } : undefined,
   };
 }
@@ -127,11 +141,13 @@ const docColumns = {
 };
 
 router.get("/applications/:id/documents", wrap(async (req, res) => {
-  if (!(await applicationInOrg(req.params.id, actorOf(res).orgId))) {
+  const app = await applicationInOrg(req.params.id, actorOf(res).orgId);
+  if (!app) {
     res.status(404).json({ error: "Not found" });
     return;
   }
-  res.json(await getDb().select(docColumns).from(documents).where(eq(documents.applicationId, req.params.id)).orderBy(documents.uploadedAt));
+  const rows = await getDb().select(docColumns).from(documents).where(eq(documents.applicationId, req.params.id)).orderBy(documents.uploadedAt);
+  res.json(rows.map((r) => withNameCheck(r, app.applicantName)));
 }));
 
 router.post("/applications/:id/documents", (req, res, next) => {
@@ -244,7 +260,9 @@ router.post("/documents/:id/extract", wrap(async (req, res) => {
     const extracted = await extractFromDocument(row.type as DocType, row.contentType, row.contentB64);
     await db.update(documents).set({ extracted, confirmed: false }).where(eq(documents.id, row.id));
     await audit(actorOf(res).userId, "document.extract", "document", row.id, { type: row.type });
-    res.json({ id: row.id, extracted });
+    const [owner] = await db.select({ applicantName: applications.applicantName }).from(applications).where(eq(applications.id, row.applicationId));
+    const { holderName, nameCheck } = withNameCheck({ extracted }, owner?.applicantName ?? "");
+    res.json({ id: row.id, extracted, holderName, nameCheck });
   } catch (e) {
     if (e instanceof ExtractError) {
       res.status(e.status).json({ error: e.message });

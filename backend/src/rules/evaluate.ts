@@ -37,6 +37,19 @@ function documentRules(cfg: ProgramConfig, facts: Facts): RuleResult[] {
   return out;
 }
 
+// ---------- name on the documents ----------
+function namesRule(facts: Facts): RuleResult[] {
+  const names = facts.documentNames ?? [];
+  if (!names.length) return [];
+  const bad = names.filter((n) => n.status === "mismatch");
+  const unknown = names.filter((n) => n.status === "unknown");
+  const line = (n: (typeof names)[number]) => `${DOC_LABELS[n.type]} (${n.filename}): ${n.holderName ?? "no name found"}`;
+  const base = { id: "names", label: "Name on documents", rule: "The name on each document matches the applicant" };
+  if (bad.length) return [result({ ...base, status: "concern", value: `${bad.length} of ${names.length} show a different name`, notes: bad.map(line) })];
+  if (unknown.length) return [result({ ...base, status: "unclear", value: `${unknown.length} of ${names.length} show no readable name`, notes: unknown.map(line) })];
+  return [result({ ...base, status: "met", value: `Matches on ${names.length} document${names.length === 1 ? "" : "s"}` })];
+}
+
 // ---------- degree ----------
 function degreeRule(cfg: ProgramConfig, facts: Facts): RuleResult {
   const rule = `${cfg.degree.minYears}-year degree in a related field`;
@@ -234,6 +247,7 @@ function statementRule(cfg: ProgramConfig, facts: Facts): RuleResult {
 export function evaluate(cfg: ProgramConfig, facts: Facts, asOf: Date = new Date()): Evaluation {
   const results: RuleResult[] = [
     ...documentRules(cfg, facts),
+    ...namesRule(facts),
     statementRule(cfg, facts),
     degreeRule(cfg, facts),
     averageRule(cfg, facts),

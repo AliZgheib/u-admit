@@ -47,6 +47,9 @@ export const factsSchema: z.ZodType<Facts> = z.object({
   english: z.array(english),
   statement: z.object({ wordCount: z.number().int().min(0).optional() }).optional(),
   letters: z.array(z.object({})),
+  documentNames: z
+    .array(z.object({ type: z.enum(DOC_TYPES), filename: z.string(), holderName: z.string().nullable(), status: z.enum(["match", "mismatch", "unknown"]) }))
+    .optional(),
 });
 
 export const emptyFacts = (): Facts => ({ documents: [], english: [], letters: [] });
