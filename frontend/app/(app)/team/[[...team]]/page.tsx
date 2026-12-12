@@ -16,7 +16,14 @@ function Team() {
       <OrganizationProfile
         routing="path"
         path="/team"
-        appearance={{ elements: { rootBox: { width: "100%" }, cardBox: { width: "100%", maxWidth: "100%", boxShadow: "none", border: "1px solid #d9dee6", borderRadius: 6 } } }}
+        appearance={{
+          elements: {
+            rootBox: { width: "100%" },
+            cardBox: { width: "100%", maxWidth: "100%", boxShadow: "none", border: "1px solid #d9dee6", borderRadius: 6 },
+            // Nobody leaves or deletes the university from here.
+            profileSection__organizationDanger: { display: "none" },
+          },
+        }}
       />
     </>
   );
