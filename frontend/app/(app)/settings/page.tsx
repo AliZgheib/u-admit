@@ -159,49 +159,39 @@ function Settings() {
         </div>
 
         <div className="panel">
-          <header><h2>English tests</h2></header>
+          <header><h2>Statement of interest</h2></header>
           <div className="body">
-            <div className="field" style={{ maxWidth: 260 }}><label>Oldest accepted result (months)</label>
-              <input type="number" value={c.english.maxAgeMonths} onChange={(e) => upd({ english: { ...c.english, maxAgeMonths: num(e.target.value) } })} /></div>
-            <table>
-              <thead><tr><th>Test</th><th>Accepted</th><th>Minimum overall</th><th>Minimum for any single part</th></tr></thead>
-              <tbody>
-                {TESTS.map(({ key, label }) => {
-                  const t = c.english.tests[key];
-                  const setT = (patch: Partial<typeof t>) => upd({ english: { ...c.english, tests: { ...c.english.tests, [key]: { ...t, ...patch } } } });
-                  return (
-                    <tr key={key}>
-                      <td>{label}</td>
-                      <td><input type="checkbox" checked={t.enabled} onChange={(e) => setT({ enabled: e.target.checked })} /></td>
-                      <td><input type="number" step="0.5" value={t.minOverall} onChange={(e) => setT({ minOverall: num(e.target.value) })} /></td>
-                      <td><input type="number" step="0.5" value={t.minBand ?? ""} placeholder="no limit" onChange={(e) => setT({ minBand: e.target.value.trim() === "" ? null : num(e.target.value) })} /></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            <p className="hint">An applicant meets the requirement if any accepted test passes.</p>
+            <div className="field" style={{ maxWidth: 260 }}><label>Minimum words (0 for no minimum)</label><input type="number" value={c.statement.minWords} onChange={(e) => upd({ statement: { minWords: num(e.target.value) } })} /></div>
           </div>
         </div>
 
         <div className="panel">
-          <header><h2>Degree and grades</h2></header>
+          <header><h2>Academic record</h2></header>
           <div className="body">
             <div className="row">
               <div><label>Minimum degree length (years)</label><input type="number" value={c.degree.minYears} onChange={(e) => upd({ degree: { ...c.degree, minYears: num(e.target.value) } })} /></div>
               <div><label>Minimum average (%)</label><input type="number" value={c.average.minPercent} onChange={(e) => upd({ average: { ...c.average, minPercent: num(e.target.value) } })} /></div>
               <div><label>Same minimum as a GPA out of 4.0</label><input type="number" step="0.1" value={c.average.minGpa4} onChange={(e) => upd({ average: { ...c.average, minGpa4: num(e.target.value) } })} /></div>
-              <div><label>Grade threshold (%)</label><input type="number" value={c.csGrades.threshold} onChange={(e) => upd({ csGrades: { ...c.csGrades, threshold: num(e.target.value) } })} /></div>
-              <div><label>CS grades allowed below it</label><input type="number" value={c.csGrades.maxBelow} onChange={(e) => upd({ csGrades: { ...c.csGrades, maxBelow: num(e.target.value) } })} /></div>
             </div>
+            <div className="field" style={{ marginTop: 12 }}><label>Accepted fields of study (comma separated)</label>
+              <textarea rows={2} value={c.degree.relatedFields.join(", ")} onChange={(e) => upd({ degree: { ...c.degree, relatedFields: list(e.target.value) } })} />
+              <p className="hint">The field on the degree must contain one of these phrases.</p></div>
+          </div>
+        </div>
+
+        <div className="panel">
+          <header><h2>Grades in the main subject</h2></header>
+          <div className="body">
             <div className="row">
+              <div><label>Grade threshold (%)</label><input type="number" value={c.csGrades.threshold} onChange={(e) => upd({ csGrades: { ...c.csGrades, threshold: num(e.target.value) } })} /></div>
+              <div><label>Grades allowed below it</label><input type="number" value={c.csGrades.maxBelow} onChange={(e) => upd({ csGrades: { ...c.csGrades, maxBelow: num(e.target.value) } })} /></div>
               <div><label>Which attempt counts for a retaken course</label>
                 <select value={c.csGrades.retakePolicy} onChange={(e) => upd({ csGrades: { ...c.csGrades, retakePolicy: e.target.value as ProgramConfig["csGrades"]["retakePolicy"] } })}>
                   <option value="latest">Latest attempt</option><option value="best">Best attempt</option><option value="all">Every attempt</option></select></div>
-              <div><label>Computer science course code prefixes (comma separated)</label><input value={c.csGrades.csCodePrefixes.join(", ")} onChange={(e) => upd({ csGrades: { ...c.csGrades, csCodePrefixes: list(e.target.value) } })} /></div>
             </div>
-            <div className="field" style={{ marginTop: 12 }}><label>Related fields (comma separated)</label>
-              <textarea rows={2} value={c.degree.relatedFields.join(", ")} onChange={(e) => upd({ degree: { ...c.degree, relatedFields: list(e.target.value) } })} /></div>
+            <div className="field" style={{ marginTop: 12 }}><label>Course code prefixes for the main subject (comma separated)</label>
+              <input value={c.csGrades.csCodePrefixes.join(", ")} onChange={(e) => upd({ csGrades: { ...c.csGrades, csCodePrefixes: list(e.target.value) } })} />
+              <p className="hint">A course counts as the main subject if its code starts with one of these.</p></div>
           </div>
         </div>
 
@@ -232,11 +222,35 @@ function Settings() {
         </div>
 
         <div className="panel">
-          <header><h2>Letters and statement</h2></header>
+          <header><h2>English tests</h2></header>
+          <div className="body">
+            <div className="field" style={{ maxWidth: 260 }}><label>Oldest accepted result (months)</label>
+              <input type="number" value={c.english.maxAgeMonths} onChange={(e) => upd({ english: { ...c.english, maxAgeMonths: num(e.target.value) } })} /></div>
+            <table>
+              <thead><tr><th>Test</th><th>Accepted</th><th>Minimum overall</th><th>Minimum for any single part</th></tr></thead>
+              <tbody>
+                {TESTS.map(({ key, label }) => {
+                  const t = c.english.tests[key];
+                  const setT = (patch: Partial<typeof t>) => upd({ english: { ...c.english, tests: { ...c.english.tests, [key]: { ...t, ...patch } } } });
+                  return (
+                    <tr key={key}>
+                      <td>{label}</td>
+                      <td><input type="checkbox" checked={t.enabled} onChange={(e) => setT({ enabled: e.target.checked })} /></td>
+                      <td><input type="number" step="0.5" value={t.minOverall} onChange={(e) => setT({ minOverall: num(e.target.value) })} /></td>
+                      <td><input type="number" step="0.5" value={t.minBand ?? ""} placeholder="no limit" onChange={(e) => setT({ minBand: e.target.value.trim() === "" ? null : num(e.target.value) })} /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <p className="hint">An applicant meets the requirement if any accepted test passes.</p>
+          </div>
+        </div>
+
+        <div className="panel">
+          <header><h2>Reference letters</h2></header>
           <div className="body row">
             <div><label>Minimum reference letters</label><input type="number" value={c.letters.minCount} onChange={(e) => upd({ letters: { ...c.letters, minCount: num(e.target.value) } })} /></div>
-            <div><label>Of which academic</label><input type="number" value={c.letters.minAcademic} onChange={(e) => upd({ letters: { ...c.letters, minAcademic: num(e.target.value) } })} /></div>
-            <div><label>Statement minimum words</label><input type="number" value={c.statement.minWords} onChange={(e) => upd({ statement: { minWords: num(e.target.value) } })} /></div>
           </div>
         </div>
       </fieldset>

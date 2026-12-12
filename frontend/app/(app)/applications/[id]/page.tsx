@@ -149,6 +149,17 @@ function Page_() {
       <div className="split">
         <div>
           <Documents applicationId={id} facts={facts} setFacts={setFacts} requirements={requirements} onChanged={load} />
+          {statementMinWords > 0 && (
+            <div className="panel">
+              <header><h2>Statement of interest</h2></header>
+              <div className="body">
+                <label>Word count</label>
+                <input type="number" min={0} value={facts.statement?.wordCount ?? ""} onChange={(e) => set({ statement: { wordCount: num(e.target.value) } })} />
+                <p className="hint">This program asks for at least {statementMinWords} words. Enter the count from the statement.</p>
+              </div>
+            </div>
+          )}
+
           <div className="panel">
             <header><h2>Degree</h2></header>
             <div className="body row">
@@ -236,17 +247,6 @@ function Page_() {
               <p className="hint">Leave the four parts empty for a test that does not report them.</p>
             </div>
           </div>
-
-          {statementMinWords > 0 && (
-            <div className="panel">
-              <header><h2>Statement of interest</h2></header>
-              <div className="body">
-                <label>Word count</label>
-                <input type="number" min={0} value={facts.statement?.wordCount ?? ""} onChange={(e) => set({ statement: { wordCount: num(e.target.value) } })} />
-                <p className="hint">This program asks for at least {statementMinWords} words. Enter the count from the statement.</p>
-              </div>
-            </div>
-          )}
 
           <div className="row">
             <div className="fit"><button className="btn" disabled={busy} onClick={save}>Save facts</button></div>

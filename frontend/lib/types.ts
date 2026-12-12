@@ -1,9 +1,9 @@
 // Shapes returned by the API. They mirror the backend; the backend is the source of truth.
 
 export const DOC_TYPES = [
-  "transcript",
-  "degree_certificate",
   "statement",
+  "degree_certificate",
+  "transcript",
   "english_test",
   "reference_letter",
   "resume",
@@ -40,7 +40,7 @@ export interface ProgramConfig {
   csGrades: { threshold: number; maxBelow: number; csCodePrefixes: string[]; retakePolicy: "latest" | "best" | "all" };
   coreCourses: { minPercent: number; maxMissing: number; categories: { id: string; label: string; keywords: string[] }[] };
   english: { maxAgeMonths: number; tests: Record<TestKey, EnglishSetting> };
-  letters: { minCount: number; minAcademic: number };
+  letters: { minCount: number };
   statement: { minWords: number };
 }
 
@@ -66,7 +66,7 @@ export interface Facts {
   transcript?: { average?: { value: number; scale: "percent" | "gpa4" }; courses: Course[]; sourceDocId?: string };
   english: EnglishResult[];
   statement?: { wordCount?: number };
-  letters: { kind: "academic" | "professional" | "unspecified" }[];
+  letters: object[];
 }
 
 export type Status = "met" | "concern" | "missing";
