@@ -48,6 +48,7 @@ function Page_() {
   const [evals, setEvals] = useState<EvaluationRow[]>([]);
   const [decs, setDecs] = useState<DecisionRow[]>([]);
   const [programName, setProgramName] = useState("");
+  const [showAllCourses, setShowAllCourses] = useState(false);
   const [requirements, setRequirements] = useState<Record<DocType, Requirement> | null>(null);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -160,10 +161,17 @@ function Page_() {
                   <select value={tr.average?.scale ?? "percent"} onChange={(e) => set({ transcript: { ...tr, average: tr.average ? { ...tr.average, scale: e.target.value as "percent" | "gpa4" } : undefined } })}>
                     <option value="percent">Percentage</option><option value="gpa4">GPA out of 4.0</option></select></div>
               </div>
-              <table style={{ marginTop: 12 }}>
+              {tr.courses.length > 0 && (
+                <p className="hint" style={{ marginTop: 12 }}>
+                  {tr.courses.length} courses: {tr.courses.filter((c) => c.status === "completed").length} completed, {tr.courses.filter((c) => c.status === "failed").length} failed, {tr.courses.filter((c) => c.status === "withdrawn").length} withdrawn, {tr.courses.filter((c) => c.status === "in_progress").length} in progress.
+                  {showAllCourses ? "" : " Showing the ones that need a look."}
+                </p>
+              )}
+              {(showAllCourses || tr.courses.some((c) => c.status !== "completed") || tr.courses.length === 0) && (
+              <table style={{ marginTop: 8 }}>
                 <thead><tr><th>Code</th><th>Title</th><th>Grade %</th><th>Status</th><th /></tr></thead>
                 <tbody>
-                  {tr.courses.map((c, i) => (
+                  {tr.courses.map((c, i) => (showAllCourses || c.status !== "completed" ? (
                     <tr key={i}>
                       <td><input value={c.code} onChange={(e) => setCourse(i, { code: e.target.value })} /></td>
                       <td><input value={c.title} onChange={(e) => setCourse(i, { title: e.target.value })} /></td>
@@ -172,16 +180,22 @@ function Page_() {
                         <option value="completed">completed</option><option value="failed">failed</option><option value="withdrawn">withdrawn</option><option value="in_progress">in progress</option></select></td>
                       <td><button className="btn small" onClick={() => set({ transcript: { ...tr, courses: tr.courses.filter((_, j) => j !== i) } })}>Remove</button></td>
                     </tr>
-                  ))}
+                  ) : null))}
                 </tbody>
               </table>
+              )}
+              {tr.courses.length > 0 && tr.courses.some((c) => c.status === "completed") && (
+                <button className="btn small" style={{ marginTop: 10 }} onClick={() => setShowAllCourses(!showAllCourses)}>
+                  {showAllCourses ? "Show only the ones that need a look" : `Show all ${tr.courses.length} courses`}
+                </button>
+              )}
               <div className="row" style={{ marginTop: 10 }}>
-                <div className="fit"><button className="btn small" onClick={() => set({ transcript: { ...tr, courses: [...tr.courses, { code: "", title: "", percent: null, status: "completed" }] } })}>Add course</button></div>
+                <div className="fit"><button className="btn small" onClick={() => { setShowAllCourses(true); set({ transcript: { ...tr, courses: [...tr.courses, { code: "", title: "", percent: null, status: "completed" }] } }); }}>Add course</button></div>
               </div>
               <div className="field" style={{ marginTop: 12 }}>
                 <label>Or paste courses, one per line, in the order they appear: code, title, grade (use W for withdrawn)</label>
                 <textarea rows={4} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={"CSCI350, Data Structures, 78\nCSCI250, Introduction to Programming, W"} />
-                <button className="btn small" style={{ marginTop: 6 }} onClick={() => { set({ transcript: { ...tr, courses: [...tr.courses, ...parseCourses(paste)] } }); setPaste(""); }}>Add pasted courses</button>
+                <button className="btn small" style={{ marginTop: 6 }} onClick={() => { setShowAllCourses(true); set({ transcript: { ...tr, courses: [...tr.courses, ...parseCourses(paste)] } }); setPaste(""); }}>Add pasted courses</button>
               </div>
             </div>
           </div>
