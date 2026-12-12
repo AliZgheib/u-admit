@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useConfirm } from "@/components/Confirm";
 import { json, useApi, useOpenFile } from "@/lib/api";
 import { DOC_LABELS, DOC_TYPES, type Course, type DocType, type DocumentRow, type EnglishResult, type Facts, type Requirement } from "@/lib/types";
@@ -98,6 +98,9 @@ export default function Documents({
   const [file, setFile] = useState<File | null>(null);
   const [fileKey, setFileKey] = useState(0);
   const [busy, setBusy] = useState<string>("");
+  const [phase, setPhase] = useState("");
+  const factsRef = useRef(facts);
+  factsRef.current = facts;
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [confirm, confirmDialog] = useConfirm();
   const [viewId, setViewId] = useState<string | null>(null);
@@ -122,96 +125,103 @@ export default function Documents({
   }, [load]);
 
   const fail = (e: unknown, fallback: string) => setMsg({ kind: "err", text: e instanceof Error ? e.message : fallback });
-  const readable = docs.filter((d) => READABLE.includes(d.type));
-  const unread = readable.filter((d) => d.extracted == null);
-  const unused = readable.filter((d) => d.extracted != null && !d.confirmed);
+
+  // Puts readings into the form and remembers which file each part came from. Asks first when a reading
+  // would replace values that came from another file.
+  async function addToForm(list: DocumentRow[]): Promise<{ used: DocumentRow[]; skipped: string[] }> {
+    let next = factsRef.current;
+    const skipped: string[] = [];
+    const used: DocumentRow[] = [];
+    for (const d of list) {
+      if (overwrites(d.type, next, d.id)) {
+        const ok = await confirm({
+          title: `Replace the ${DOC_LABELS[d.type].toLowerCase()} values?`,
+          body: <p>The form already has values for this. Adding {d.filename} replaces them.</p>,
+          action: "Replace",
+        });
+        if (!ok) continue;
+      }
+      const r = applyReading(d.type, d.extracted, next, d.id);
+      if (!r) {
+        skipped.push(d.filename);
+        continue;
+      }
+      next = r;
+      used.push(d);
+    }
+    if (used.length) {
+      await api(`/applications/${applicationId}/facts`, json("PUT", next));
+      for (const d of used) await api(`/documents/${d.id}/confirm`, json("POST", { confirmed: true }));
+      factsRef.current = next;
+      setFacts(next);
+    }
+    return { used, skipped };
+  }
+
+  // Reads one file and adds what it found to the form. The reviewer checks the values on the next step.
+  async function readAndAdd(row: DocumentRow, lead: string) {
+    setPhase("Reading...");
+    let reading: DocumentRow;
+    try {
+      const r = await api<{ extracted: unknown }>(`/documents/${row.id}/extract`, json("POST", {}));
+      reading = { ...row, extracted: r.extracted } as DocumentRow;
+    } catch (e) {
+      await load();
+      setMsg({ kind: "err", text: `${lead}The document could not be read: ${e instanceof Error ? e.message : "unknown error"}. Choose Read with AI to try again.` });
+      return;
+    }
+    const { used, skipped } = await addToForm([reading]);
+    await load();
+    if (skipped.length) setMsg({ kind: "err", text: `${lead}The test date was not found in the document, so enter this result by hand on the next step.` });
+    else if (used.length) setMsg({ kind: "ok", text: `${lead}The values are in the form. Check them on the next step.` });
+    else setMsg({ kind: "ok", text: `${lead}The values were not added to the form.` });
+  }
 
   async function upload() {
     if (!file) return;
     setBusy("upload");
+    setPhase("Uploading...");
     setMsg(null);
     try {
       const form = new FormData();
       form.append("docType", type);
       form.append("file", file);
-      await api(`/applications/${applicationId}/documents`, { method: "POST", body: form });
+      const row = await api<DocumentRow>(`/applications/${applicationId}/documents`, { method: "POST", body: form });
       setFile(null);
       setFileKey((k) => k + 1);
       await load();
-      setMsg({ kind: "ok", text: "Uploaded." });
+      if (READABLE.includes(row.type)) await readAndAdd(row, "Uploaded. ");
+      else setMsg({ kind: "ok", text: "Uploaded." });
     } catch (e) {
       fail(e, "Upload failed");
     } finally {
       setBusy("");
+      setPhase("");
     }
-  }
-
-  async function readOne(d: DocumentRow) {
-    await api(`/documents/${d.id}/extract`, json("POST", {}));
   }
 
   async function read(d: DocumentRow) {
     setBusy(d.id);
     setMsg(null);
     try {
-      await readOne(d);
-      await load();
+      await readAndAdd(d, "");
     } catch (e) {
       fail(e, "Could not read the document");
     } finally {
       setBusy("");
+      setPhase("");
     }
   }
 
-  async function readAll() {
-    setBusy("all");
-    setMsg(null);
-    const failed: string[] = [];
-    for (const d of unread) {
-      try {
-        await readOne(d);
-      } catch {
-        failed.push(d.filename);
-      }
-    }
-    await load();
-    setBusy("");
-    setMsg(failed.length ? { kind: "err", text: `Could not read: ${failed.join(", ")}.` } : { kind: "ok", text: "All documents read. Check each one, then use the values." });
-  }
-
-  // Saves the new facts right away and records which files they came from, so a refresh keeps them.
+  // Adds an earlier reading that was not added yet, for example after declining a replacement.
   async function apply(list: DocumentRow[]) {
     setBusy("apply");
     setMsg(null);
     try {
-      let next = facts;
-      const skipped: string[] = [];
-      const used: DocumentRow[] = [];
-      for (const d of list) {
-        if (overwrites(d.type, next, d.id)) {
-          const ok = await confirm({
-            title: `Replace the ${DOC_LABELS[d.type].toLowerCase()} values?`,
-            body: <p>The form already has values for this. Adding {d.filename} replaces them.</p>,
-            action: "Replace",
-          });
-          if (!ok) continue;
-        }
-        const r = applyReading(d.type, d.extracted, next, d.id);
-        if (!r) {
-          skipped.push(d.filename);
-          continue;
-        }
-        next = r;
-        used.push(d);
-      }
-      if (used.length) {
-        await api(`/applications/${applicationId}/facts`, json("PUT", next));
-        for (const d of used) await api(`/documents/${d.id}/confirm`, json("POST", { confirmed: true }));
-        setFacts(next);
-        await load();
-      }
-      if (skipped.length) setMsg({ kind: "err", text: `${skipped.join(", ")}: the test date was not found in the document, so enter this result below by hand.` });
-      else if (used.length) setMsg({ kind: "ok", text: "Added to the form. Check the values against the documents, then choose Save and evaluate." });
+      const { used, skipped } = await addToForm(list);
+      await load();
+      if (skipped.length) setMsg({ kind: "err", text: `${skipped.join(", ")}: the test date was not found in the document, so enter this result by hand.` });
+      else if (used.length) setMsg({ kind: "ok", text: "Added to the form. Check the values on the next step." });
     } catch (e) {
       fail(e, "Could not save the values");
     } finally {
@@ -263,16 +273,10 @@ export default function Documents({
               <span className={file ? "" : "none"} title={file?.name}>{file ? file.name : "No file chosen"}</span>
             </div>
             <input id="doc-file" className="sr-only" key={fileKey} type="file" accept="application/pdf,image/png,image/jpeg,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
-          <button className="btn primary" disabled={!file || busy === "upload"} onClick={upload}>{busy === "upload" ? "Uploading..." : "Upload"}</button>
+          <button className="btn primary" disabled={!file || busy === "upload"} onClick={upload}>{busy === "upload" ? phase : "Upload"}</button>
         </div>
-        {(unread.length > 0 || unused.length > 0) && (
-          <div className="row" style={{ marginTop: 14 }}>
-            {unread.length > 0 && <div className="fit"><button className="btn" disabled={busy !== ""} onClick={readAll}>{busy === "all" ? "Reading..." : `Read all (${unread.length})`}</button></div>}
-            {unused.length > 0 && <div className="fit"><button className="btn" disabled={busy !== ""} onClick={() => apply(unused)}>{`Add all to the form (${unused.length})`}</button></div>}
-          </div>
-        )}
         {docs.length === 0 ? (
-          <p className="hint" style={{ marginTop: 14 }}>No documents yet. Upload the transcript and the English test first. The tool reads them and fills in the facts below.</p>
+          <p className="hint" style={{ marginTop: 14 }}>No documents yet. Upload the transcript and the English test first. The tool reads each one and fills in the facts for you to check.</p>
         ) : (
           <ul className="docs">
             {docs.map((d) => (
@@ -286,8 +290,9 @@ export default function Documents({
                   </div>
                 </div>
                 <div className="doc-actions">
+                  {READABLE.includes(d.type) && d.extracted != null && !d.confirmed && <button className="btn small primary" disabled={busy !== ""} onClick={() => apply([d])}>Add to the form</button>}
+                  {READABLE.includes(d.type) && d.extracted != null && <button className="btn small" onClick={() => setViewId(d.id)}>View reading</button>}
                   {READABLE.includes(d.type) && <button className="btn small" disabled={busy !== ""} onClick={() => read(d)}>{busy === d.id ? "Reading..." : d.extracted != null ? "Read again" : "Read with AI"}</button>}
-                  {d.extracted != null && READABLE.includes(d.type) && <button className="btn small" onClick={() => setViewId(d.id)}>View reading</button>}
                   <button className="btn small danger" disabled={busy !== ""} onClick={() => remove(d)}>Remove</button>
                 </div>
               </li>
@@ -304,7 +309,7 @@ export default function Documents({
             </header>
             <div className="modal-body">
               <p className="hint" style={{ marginTop: 0 }}>{viewing.filename}</p>
-              <div className="read-title">{viewing.confirmed ? "These values are in the form. Choose Read again on the document to refresh them." : "Read by AI. Check it against the document before adding it to the form."}</div>
+              <div className="read-title">{viewing.confirmed ? "These values are in the form. Choose Read again on the document to refresh them." : "Read by AI, not in the form yet. Check it against the document before adding it."}</div>
               <dl className="read-grid">
                 {describe(viewing.type, viewing.extracted).map(([k, v]) => (
                   <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
