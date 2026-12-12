@@ -144,3 +144,14 @@ export interface Analytics {
   mostFlagged: { id: string; label: string; concern: number; missing: number }[];
   reviewerAgreement: { answers: number; agreed: number; rate: number | null };
 }
+
+export interface DocumentRow {
+  id: string;
+  applicationId: string;
+  type: DocType;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  extracted: unknown;
+  uploadedAt: string;
+}

@@ -36,4 +36,18 @@ export function useApi() {
   );
 }
 
+// Fetches a stored file with the session token and returns it as a blob URL for opening in a new tab.
+export function useOpenFile() {
+  const { getToken } = useAuth();
+  return useCallback(
+    async (documentId: string) => {
+      const token = await getToken();
+      const res = await fetch(`${BASE}/api/v1/documents/${documentId}/file`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (!res.ok) throw new ApiError(res.status, "Could not open the file");
+      window.open(URL.createObjectURL(await res.blob()), "_blank");
+    },
+    [getToken],
+  );
+}
+
 export const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });

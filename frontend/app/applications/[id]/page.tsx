@@ -2,6 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import Documents from "@/components/Documents";
 import Shell from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
 import {
@@ -139,6 +140,7 @@ function Page_() {
 
       <div className="split">
         <div>
+          <Documents applicationId={id} facts={facts} setFacts={setFacts} />
           <div className="panel">
             <header><h2>Documents received</h2></header>
             <div className="body grid2">
