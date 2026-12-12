@@ -223,21 +223,15 @@ export default function Documents({
 
   const viewing = docs.find((d) => d.id === viewId) ?? null;
   const have = new Set(docs.map((d) => d.type));
-  const checklist = requirements ? DOC_TYPES.filter((t) => requirements[t] !== "off") : [];
+  const stillNeeded = requirements ? DOC_TYPES.filter((t) => requirements[t] === "required" && !have.has(t)) : [];
 
   return (
     <div className="panel">
       <header><h2>Documents</h2><span className="hint">PDF, PNG, JPEG or WEBP, up to 4 MB</span></header>
       <div className="body">
         {msg && <div className={`msg ${msg.kind}`}>{msg.text}</div>}
-        {checklist.length > 0 && (
-          <div className="checklist">
-            {checklist.map((t) => {
-              const ok = have.has(t);
-              const need = requirements![t] === "required";
-              return <span key={t} className={`pill ${ok ? "met" : need ? "concern" : ""}`}>{DOC_LABELS[t]}{ok ? "" : need ? ": missing" : " (optional)"}</span>;
-            })}
-          </div>
+        {stillNeeded.length > 0 && docs.length > 0 && (
+          <p className="still-needed">Still needed: {stillNeeded.map((t) => DOC_LABELS[t]).join(", ")}</p>
         )}
         <div className="row">
           <div><label>Document type</label>
