@@ -29,11 +29,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       .catch((e: unknown) => setError(e instanceof ApiError ? e.message : "Cannot reach the server"));
   }, [api, isLoaded, orgId]);
 
+  const isOn = (href: string) => path === href || (href !== "/" && path.startsWith(href));
   const links = [
     { href: "/", label: "Applications" },
     { href: "/analytics", label: "Analytics" },
-    ...(me?.role === "admin" ? [{ href: "/settings", label: "Settings" }, { href: "/team", label: "Team" }] : []),
   ];
+  const adminLinks = me?.role === "admin" ? [{ href: "/programs", label: "Programs" }, { href: "/team", label: "Team" }] : [];
 
   return (
     <>
@@ -44,16 +45,21 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <span><span className="name">UAdmit</span><small>University Admission Made Easy</small></span>
           </Link>
           {links.map((l) => (
-            <Link key={l.href} href={l.href} className={`link ${path === l.href || (l.href !== "/" && path.startsWith(l.href)) ? "on" : ""}`}>
+            <Link key={l.href} href={l.href} className={`link ${isOn(l.href) ? "on" : ""}`}>
               {l.label}
             </Link>
           ))}
           <span className="spacer" />
+          {adminLinks.map((l) => (
+            <Link key={l.href} href={l.href} className={`link setup ${isOn(l.href) ? "on" : ""}`}>
+              {l.label}
+            </Link>
+          ))}
           {organization && (
-            <Link href={me?.role === "admin" ? "/team" : "/"} className="org" title={me?.role === "admin" ? "Manage this university and its team" : undefined}>
+            <span className="org">
               {organization.name}
               {me && <small>{me.role === "admin" ? "Admin" : "Reviewer"}</small>}
-            </Link>
+            </span>
           )}
           <UserButton />
         </div>

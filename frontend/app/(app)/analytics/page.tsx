@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useOrganization } from "@clerk/nextjs";
 import { useApi } from "@/lib/api";
 import { OUTCOME_LABELS, type Analytics, type Outcome } from "@/lib/types";
 
@@ -8,6 +9,7 @@ function View() {
   const api = useApi();
   const [a, setA] = useState<Analytics | null>(null);
   const [error, setError] = useState("");
+  const { organization } = useOrganization();
   useEffect(() => {
     api<Analytics>("/analytics").then(setA).catch((e) => setError(e.message));
   }, [api]);
@@ -19,13 +21,15 @@ function View() {
   return (
     <>
       <h1>Analytics</h1>
-      <p className="sub">Counts come from the applications recorded in this system.</p>
+      <p className="sub">Across all applications at {organization?.name ?? "this university"}.</p>
 
       <div className="stats">
         <div className="stat"><div className="n">{a.applications.total}</div><div className="l">applications</div></div>
         <div className="stat"><div className="n">{a.applications.byStatus.draft ?? 0}</div><div className="l">draft</div></div>
         <div className="stat"><div className="n">{a.applications.byStatus.in_review ?? 0}</div><div className="l">in review</div></div>
         <div className="stat"><div className="n">{a.decisions.total}</div><div className="l">decided</div></div>
+        <div className="stat"><div className="n">{(a.decisions.byOutcome.admit ?? 0) + (a.decisions.byOutcome.admit_conditionally ?? 0)}</div><div className="l">admitted (incl. conditions)</div></div>
+        <div className="stat"><div className="n">{a.decisions.byOutcome.do_not_admit ?? 0}</div><div className="l">not admitted</div></div>
       </div>
 
       <div className="grid2">

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useMe } from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
-import { counts, needsReview, summaryText, type Analytics, type ApplicationListItem, type ApplicationRow, type ProgramRow, type Summary } from "@/lib/types";
+import { counts, needsReview, summaryText, type ApplicationListItem, type ApplicationRow, type ProgramRow, type Summary } from "@/lib/types";
 
 const pct = (n: number, s: Summary) => (n / Math.max(1, Object.values(counts(s)).reduce((a, b) => a + b, 0))) * 100;
 const STATUS_LABEL = { draft: "Draft", in_review: "In review", decided: "Decided" } as const;
@@ -15,7 +15,7 @@ function Dashboard() {
   const router = useRouter();
   const isAdmin = useMe()?.role === "admin";
   const [apps, setApps] = useState<ApplicationListItem[] | null>(null);
-  const [stats, setStats] = useState<Analytics | null>(null);
+  const [filter, setFilter] = useState<"all" | keyof typeof STATUS_LABEL>("all");
   const [programs, setPrograms] = useState<ProgramRow[]>([]);
   const [programId, setProgramId] = useState("");
   const [name, setName] = useState("");
@@ -24,9 +24,8 @@ function Dashboard() {
 
   const load = useCallback(async () => {
     try {
-      const [a, s, p] = await Promise.all([api<ApplicationListItem[]>("/applications"), api<Analytics>("/analytics"), api<ProgramRow[]>("/programs")]);
+      const [a, p] = await Promise.all([api<ApplicationListItem[]>("/applications"), api<ProgramRow[]>("/programs")]);
       setApps(a);
-      setStats(s);
       setPrograms(p);
       setProgramId((cur) => cur || p[0]?.id || "");
     } catch (e) {
@@ -58,24 +57,17 @@ function Dashboard() {
     }
   }
 
-  const by = stats?.applications.byStatus ?? {};
-  const out = stats?.decisions.byOutcome ?? {};
+  const countOf = (s: keyof typeof STATUS_LABEL) => (apps ?? []).filter((a) => a.status === s).length;
+  const shown = (apps ?? []).filter((a) => filter === "all" || a.status === filter);
   return (
     <>
       <h1>Applications</h1>
       <p className="sub">Add the applicant&apos;s documents, review what the tool found, and record your decision. The tool never decides.</p>
       {error && <div className="msg err">{error}</div>}
 
-      <div className="stats">
-        <div className="stat"><div className="n">{stats?.applications.total ?? "-"}</div><div className="l">applications</div></div>
-        <div className="stat"><div className="n">{by.in_review ?? 0}</div><div className="l">in review</div></div>
-        <div className="stat"><div className="n">{(out.admit ?? 0) + (out.admit_conditionally ?? 0)}</div><div className="l">admitted (incl. conditions)</div></div>
-        <div className="stat"><div className="n">{out.do_not_admit ?? 0}</div><div className="l">not admitted</div></div>
-      </div>
-
       <div className="panel">
         <header><h2>New application</h2></header>
-        {programs.length === 0 && <p className="hint" style={{ padding: "14px 18px 0", margin: 0 }}>This university has no program yet. {isAdmin ? "Add one in Settings, then come back to create an application." : "Ask an admin to add one."}</p>}
+        {programs.length === 0 && <p className="hint" style={{ padding: "14px 18px 0", margin: 0 }}>This university has no program yet. {isAdmin ? "Add one under Programs, then come back to create an application." : "Ask an admin to add one."}</p>}
         <form className="body row" onSubmit={create}>
           <div><label>Program</label>
             <select value={programId} onChange={(e) => setProgramId(e.target.value)} required>
@@ -88,16 +80,25 @@ function Dashboard() {
       </div>
 
       <div className="panel">
-        <header><h2>All applications</h2></header>
+        <header>
+          <h2>Applications</h2>
+          <div className="filters" role="group" aria-label="Filter by status">
+            {([["all", "All", apps?.length ?? 0], ["draft", "Draft", countOf("draft")], ["in_review", "In review", countOf("in_review")], ["decided", "Decided", countOf("decided")]] as const).map(([key, label, n]) => (
+              <button key={key} className={filter === key ? "on" : ""} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label} <span>{n}</span></button>
+            ))}
+          </div>
+        </header>
         {apps === null ? (
           <div className="empty">Loading...</div>
         ) : apps.length === 0 ? (
           <div className="empty">No applications yet. Create the first one above.</div>
+        ) : shown.length === 0 ? (
+          <div className="empty">No applications with this status.</div>
         ) : (
           <table>
             <thead><tr><th>Applicant</th><th>Program</th><th>Intake</th><th>Status</th><th>Last evaluation</th><th>Updated</th><th></th></tr></thead>
             <tbody>
-              {apps.map((a) => (
+              {shown.map((a) => (
                 <tr key={a.id}>
                   <td><b>{a.applicantName}</b></td>
                   <td>{a.programName}</td>

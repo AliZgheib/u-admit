@@ -304,3 +304,17 @@ td a { font-weight: 600; }
 .pill.unclear { background: var(--concern-bg); color: var(--concern); }
 .pill.unclear::before { content: "!"; font-weight: 800; }
 .check.unclear { border-left-color: #d98a1c; }
+
+/* header: main tabs left, setup tabs right */
+.nav a.link.setup { font-size: 13px; color: #9fb3d6; }
+.nav a.link.setup:hover, .nav a.link.setup.on { color: #fff; }
+.nav a.link.setup.on { border-bottom-color: #9fb3d6; }
+.nav .wrap { gap: 22px; }
+/* status filters */
+.filters { display: flex; gap: 6px; flex-wrap: wrap; }
+.filters button { all: unset; cursor: pointer; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; background: #fff; color: var(--ink); }
+.filters button span { color: var(--muted); margin-left: 4px; }
+.filters button:hover { background: #f3f5f8; }
+.filters button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.filters button.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.filters button.on span { color: #c9d6ec; }

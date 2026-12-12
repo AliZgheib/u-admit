@@ -98,8 +98,8 @@ function Settings() {
   if (!row || !cfg) {
     return (
       <>
-        <h1>Settings</h1>
-        <p className="sub">Programs and what each one asks for. Pick one to {isAdmin ? "edit" : "view"}.</p>
+        <h1>Programs</h1>
+        <p className="sub">The programs at this university and what each one asks for. Pick one to {isAdmin ? "edit" : "view"}.</p>
         {msg && <div className={`msg ${msg.kind}`}>{msg.text}</div>}
         {isAdmin && (
           <div className="panel">

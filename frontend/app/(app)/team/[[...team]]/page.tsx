@@ -9,7 +9,7 @@ function Team() {
   return (
     <>
       <h1>Team</h1>
-      <p className="sub">Invite staff by email and change who is an admin. An Admin can change settings and manage the team. A Member is a reviewer: they work on applications and record decisions.</p>
+      <p className="sub">Invite staff by email and change who is an admin. An Admin can change programs and manage the team. A Member is a reviewer: they work on applications and record decisions.</p>
       <OrganizationProfile
         routing="path"
         path="/team"
