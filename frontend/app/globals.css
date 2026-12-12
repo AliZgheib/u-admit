@@ -94,5 +94,10 @@ td input, td select { padding: 5px 7px; }
 .msg.err { background: #fde8e8; color: #9b1c1c; }
 .msg.ok { background: var(--met-bg); color: #0f7a37; }
 .msg.info { background: #e3edfb; color: var(--blue); }
-.center { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.center { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
 .empty { padding: 24px; text-align: center; color: var(--muted); }
+
+.seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.seg button { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; text-align: center; }
+.seg button:hover { background: #f1f4f9; }
+.seg button.on { background: var(--navy); border-color: var(--navy); color: #fff; }

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
-import type { Analytics, ApplicationListItem, ApplicationRow } from "@/lib/types";
+import type { Analytics, ApplicationListItem, ApplicationRow, ProgramRow } from "@/lib/types";
 
 const STATUS_LABEL = { draft: "Draft", in_review: "In review", decided: "Decided" } as const;
 
@@ -14,15 +14,19 @@ function Dashboard() {
   const router = useRouter();
   const [apps, setApps] = useState<ApplicationListItem[] | null>(null);
   const [stats, setStats] = useState<Analytics | null>(null);
+  const [programs, setPrograms] = useState<ProgramRow[]>([]);
+  const [programId, setProgramId] = useState("");
   const [name, setName] = useState("");
   const [intake, setIntake] = useState("");
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     try {
-      const [a, s] = await Promise.all([api<ApplicationListItem[]>("/applications"), api<Analytics>("/analytics")]);
+      const [a, s, p] = await Promise.all([api<ApplicationListItem[]>("/applications"), api<Analytics>("/analytics"), api<ProgramRow[]>("/programs")]);
       setApps(a);
       setStats(s);
+      setPrograms(p);
+      setProgramId((cur) => cur || p[0]?.id || "");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load");
     }
@@ -35,7 +39,7 @@ function Dashboard() {
     e.preventDefault();
     if (!name.trim()) return;
     try {
-      const row = await api<ApplicationRow>("/applications", json("POST", { applicantName: name.trim(), intake: intake.trim() || undefined }));
+      const row = await api<ApplicationRow>("/applications", json("POST", { applicantName: name.trim(), intake: intake.trim() || undefined, programId }));
       router.push(`/applications/${row.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create");
@@ -60,6 +64,10 @@ function Dashboard() {
       <div className="panel">
         <header><h2>New application</h2></header>
         <form className="body row" onSubmit={create}>
+          <div><label>Program</label>
+            <select value={programId} onChange={(e) => setProgramId(e.target.value)} required>
+              {programs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select></div>
           <div><label>Applicant name</label><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" required /></div>
           <div><label>Intake (optional)</label><input value={intake} onChange={(e) => setIntake(e.target.value)} placeholder="Fall 2027" /></div>
           <div className="fit"><button className="btn primary" type="submit">Create</button></div>
@@ -74,11 +82,12 @@ function Dashboard() {
           <div className="empty">No applications yet. Create the first one above.</div>
         ) : (
           <table>
-            <thead><tr><th>Applicant</th><th>Intake</th><th>Status</th><th>Last evaluation</th><th>Updated</th></tr></thead>
+            <thead><tr><th>Applicant</th><th>Program</th><th>Intake</th><th>Status</th><th>Last evaluation</th><th>Updated</th></tr></thead>
             <tbody>
               {apps.map((a) => (
                 <tr key={a.id}>
                   <td><Link href={`/applications/${a.id}`}>{a.applicantName}</Link></td>
+                  <td>{a.programName}</td>
                   <td>{a.intake ?? ""}</td>
                   <td><span className={`pill ${a.status}`}>{STATUS_LABEL[a.status]}</span></td>
                   <td>

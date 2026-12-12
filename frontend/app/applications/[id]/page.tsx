@@ -46,7 +46,7 @@ function Page_() {
   const [facts, setFacts] = useState<Facts | null>(null);
   const [evals, setEvals] = useState<EvaluationRow[]>([]);
   const [decs, setDecs] = useState<DecisionRow[]>([]);
-  const [scales, setScales] = useState<{ id: string; name: string }[]>([]);
+  const [programName, setProgramName] = useState("");
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [paste, setPaste] = useState("");
@@ -56,15 +56,12 @@ function Page_() {
 
   const load = useCallback(async () => {
     try {
-      const [d, s] = await Promise.all([
-        api<{ application: ApplicationRow; evaluations: EvaluationRow[]; decisions: DecisionRow[] }>(`/applications/${id}`),
-        api<{ id: string; name: string }[]>("/grading-scales"),
-      ]);
+      const d = await api<{ application: ApplicationRow; program: { id: string; name: string } | null; evaluations: EvaluationRow[]; decisions: DecisionRow[] }>(`/applications/${id}`);
       setApp(d.application);
       setFacts(d.application.facts);
       setEvals(d.evaluations);
       setDecs(d.decisions);
-      setScales(s);
+      setProgramName(d.program?.name ?? "");
     } catch (e) {
       setMsg({ kind: "err", text: e instanceof Error ? e.message : "Failed to load" });
     }
@@ -76,7 +73,7 @@ function Page_() {
   if (!app || !facts) return msg ? <div className="msg err">{msg.text}</div> : <div className="empty">Loading...</div>;
 
   const set = (patch: Partial<Facts>) => setFacts({ ...facts, ...patch });
-  const tr = facts.transcript ?? { gradingScaleId: scales[0]?.id ?? "liu", courses: [] };
+  const tr = facts.transcript ?? { courses: [] };
   const letters = (k: "academic" | "professional") => facts.letters.filter((l) => l.kind === k).length;
   const setLetters = (k: "academic" | "professional", n: number) =>
     set({ letters: [...facts.letters.filter((l) => l.kind !== k), ...Array.from({ length: Math.max(0, n) }, () => ({ kind: k }))] });
@@ -137,7 +134,7 @@ function Page_() {
   return (
     <>
       <h1>{app.applicantName}</h1>
-      <p className="sub">{app.intake ? `${app.intake} · ` : ""}Enter what the documents say, then evaluate. Only the facts you confirm here are used.</p>
+      <p className="sub">{programName}{app.intake ? ` · ${app.intake}` : ""} · Enter what the documents say, then evaluate. Only the facts you confirm here are used.</p>
       {msg && <div className={`msg ${msg.kind}`}>{msg.text}</div>}
 
       <div className="grid2" style={{ gridTemplateColumns: "minmax(0,1.1fr) minmax(0,1fr)", alignItems: "start" }}>
@@ -169,11 +166,12 @@ function Page_() {
             <header><h2>Transcript</h2></header>
             <div className="body">
               <div className="row">
-                <div><label>Grading scale</label>
-                  <select value={tr.gradingScaleId} onChange={(e) => set({ transcript: { ...tr, gradingScaleId: e.target.value } })}>
-                    {scales.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                  </select></div>
-                <div><label>Cumulative GPA</label><input type="number" step="0.01" value={tr.cumulativeGpa ?? ""} onChange={(e) => set({ transcript: { ...tr, cumulativeGpa: num(e.target.value) } })} /></div>
+                <div><label>Overall average, as the transcript states it</label>
+                  <input type="number" step="0.01" value={tr.average?.value ?? ""}
+                    onChange={(e) => { const n = num(e.target.value); set({ transcript: { ...tr, average: n === undefined ? undefined : { value: n, scale: tr.average?.scale ?? "percent" } } }); }} /></div>
+                <div><label>Reported as</label>
+                  <select value={tr.average?.scale ?? "percent"} onChange={(e) => set({ transcript: { ...tr, average: tr.average ? { ...tr.average, scale: e.target.value as "percent" | "gpa4" } : undefined } })}>
+                    <option value="percent">Percentage</option><option value="gpa4">GPA out of 4.0</option></select></div>
               </div>
               <table style={{ marginTop: 12 }}>
                 <thead><tr><th>Code</th><th>Title</th><th>Grade %</th><th>Status</th><th /></tr></thead>
@@ -259,8 +257,8 @@ function Page_() {
             <header><h2>Reviewer decision</h2></header>
             <div className="body">
               <p className="hint" style={{ marginTop: 0 }}>The tool does not decide. Choose the outcome and add a reason if you like.</p>
-              <div className="row" style={{ marginBottom: 10 }}>
-                {OUTCOMES.map((o) => <button key={o} className={`btn ${outcome === o ? "dark" : ""}`} onClick={() => setOutcome(o)}>{OUTCOME_LABELS[o]}</button>)}
+              <div className="seg">
+                {OUTCOMES.map((o) => <button key={o} className={outcome === o ? "on" : ""} onClick={() => setOutcome(o)}>{OUTCOME_LABELS[o]}</button>)}
               </div>
               <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Reason (optional)" />
               <div style={{ marginTop: 10 }}><button className="btn primary" disabled={busy} onClick={decide}>Record decision</button></div>

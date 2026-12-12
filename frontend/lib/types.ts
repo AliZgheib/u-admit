@@ -36,7 +36,7 @@ export interface ProgramConfig {
   programName: string;
   documents: Record<DocType, Requirement>;
   degree: { minYears: number; useRecognizedYears: boolean; relatedFields: string[] };
-  average: { minPercent: number };
+  average: { minPercent: number; minGpa4: number };
   csGrades: { threshold: number; maxBelow: number; csCodePrefixes: string[]; retakePolicy: "latest" | "best" | "all" };
   coreCourses: { minPercent: number; maxMissing: number; categories: { id: string; label: string; keywords: string[] }[] };
   english: { maxAgeMonths: number; tests: Record<TestKey, EnglishSetting> };
@@ -62,7 +62,7 @@ export interface EnglishResult {
 export interface Facts {
   documents: DocType[];
   degree?: { title: string; field: string; programYears: number; recognizedYears?: number };
-  transcript?: { gradingScaleId: string; cumulativeGpa?: number; courses: Course[] };
+  transcript?: { average?: { value: number; scale: "percent" | "gpa4" }; courses: Course[] };
   english: EnglishResult[];
   statement?: { wordCount: number };
   letters: { kind: "academic" | "professional" }[];
@@ -103,10 +103,19 @@ export interface ApplicationRow {
   updatedAt: string;
 }
 
+export interface ProgramRow {
+  id: string;
+  name: string;
+  version: number;
+  config: ProgramConfig;
+  updatedAt: string;
+}
+
 export interface ApplicationListItem {
   id: string;
   applicantName: string;
   intake: string | null;
+  programName: string;
   status: ApplicationRow["status"];
   updatedAt: string;
   summary: Record<Status, number> | null;

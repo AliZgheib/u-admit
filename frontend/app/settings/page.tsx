@@ -3,9 +3,8 @@
 import { useEffect, useState } from "react";
 import Shell, { useMe } from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
-import { DOC_LABELS, DOC_TYPES, type ProgramConfig, type Requirement, type TestKey } from "@/lib/types";
+import { DOC_LABELS, DOC_TYPES, type ProgramConfig, type ProgramRow, type Requirement, type TestKey } from "@/lib/types";
 
-interface ProgramRow { id: string; version: number; config: ProgramConfig; updatedAt: string }
 
 const num = (v: string): number => (v.trim() === "" || Number.isNaN(Number(v)) ? 0 : Number(v));
 const list = (v: string) => v.split(",").map((s) => s.trim()).filter(Boolean);
@@ -19,14 +18,16 @@ function Settings() {
   const api = useApi();
   const me = useMe();
   const isAdmin = me?.role === "admin";
+  const [all, setAll] = useState<ProgramRow[]>([]);
   const [row, setRow] = useState<ProgramRow | null>(null);
+  const [newName, setNewName] = useState("");
   const [cfg, setCfg] = useState<ProgramConfig | null>(null);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api<ProgramRow>("/program")
-      .then((r) => { setRow(r); setCfg(r.config); })
+    api<ProgramRow[]>("/programs")
+      .then((r) => { setAll(r); setRow(r[0]); setCfg(r[0].config); })
       .catch((e) => setMsg({ kind: "err", text: e.message }));
   }, [api]);
 
@@ -34,11 +35,35 @@ function Settings() {
   const c = cfg;
   const upd = (patch: Partial<ProgramConfig>) => setCfg({ ...c, ...patch });
 
+  function pick(id: string) {
+    const r = all.find((p) => p.id === id);
+    if (r) { setRow(r); setCfg(r.config); setMsg(null); }
+  }
+
+  async function addProgram() {
+    if (!newName.trim()) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await api<ProgramRow>("/programs", json("POST", { name: newName.trim(), copyFromId: row!.id }));
+      setAll([...all, r]);
+      setRow(r);
+      setCfg(r.config);
+      setNewName("");
+      setMsg({ kind: "ok", text: "Program added with a copy of the current settings. Edit them and save." });
+    } catch (e) {
+      setMsg({ kind: "err", text: e instanceof Error ? e.message : "Could not add the program" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function save() {
     setBusy(true);
     setMsg(null);
     try {
-      const r = await api<ProgramRow>("/program", json("PUT", cfg));
+      const r = await api<ProgramRow>(`/programs/${row!.id}`, json("PUT", cfg));
+      setAll(all.map((p) => (p.id === r.id ? r : p)));
       setRow(r);
       setCfg(r.config);
       setMsg({ kind: "ok", text: `Saved as version ${r.version}. New evaluations use these settings. Earlier evaluations keep the settings they used.` });
@@ -54,6 +79,20 @@ function Settings() {
       <h1>Settings</h1>
       <p className="sub">What the program asks for. Version {row.version}. {isAdmin ? "Changes apply to new evaluations." : "Only an admin can change these."}</p>
       {msg && <div className={`msg ${msg.kind}`}>{msg.text}</div>}
+      <div className="panel">
+        <header><h2>Programs</h2></header>
+        <div className="body row">
+          <select value={row.id} onChange={(e) => pick(e.target.value)} style={{ maxWidth: 360 }}>
+            {all.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          {isAdmin && (
+            <>
+              <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="New program name" style={{ maxWidth: 260 }} />
+              <button className="btn" onClick={addProgram} disabled={busy || !newName.trim()}>Add program (copies these settings)</button>
+            </>
+          )}
+        </div>
+      </div>
       <fieldset disabled={!isAdmin || busy} style={{ border: 0, padding: 0, margin: 0 }}>
         <div className="panel">
           <header><h2>Program</h2></header>
@@ -103,7 +142,8 @@ function Settings() {
           <div className="body">
             <div className="row">
               <div><label>Minimum degree length (years)</label><input type="number" value={c.degree.minYears} onChange={(e) => upd({ degree: { ...c.degree, minYears: num(e.target.value) } })} /></div>
-              <div><label>Minimum average (%)</label><input type="number" value={c.average.minPercent} onChange={(e) => upd({ average: { minPercent: num(e.target.value) } })} /></div>
+              <div><label>Minimum average (%)</label><input type="number" value={c.average.minPercent} onChange={(e) => upd({ average: { ...c.average, minPercent: num(e.target.value) } })} /></div>
+              <div><label>Same minimum as a GPA out of 4.0</label><input type="number" step="0.1" value={c.average.minGpa4} onChange={(e) => upd({ average: { ...c.average, minGpa4: num(e.target.value) } })} /></div>
               <div><label>Grade threshold (%)</label><input type="number" value={c.csGrades.threshold} onChange={(e) => upd({ csGrades: { ...c.csGrades, threshold: num(e.target.value) } })} /></div>
               <div><label>CS grades allowed below it</label><input type="number" value={c.csGrades.maxBelow} onChange={(e) => upd({ csGrades: { ...c.csGrades, maxBelow: num(e.target.value) } })} /></div>
             </div>

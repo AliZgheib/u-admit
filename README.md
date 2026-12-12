@@ -1,6 +1,4 @@
-# UAdmit
-
-**University Admission Made Easy**
+![UAdmit, University Admission Made Easy](frontend/public/logo-full.svg)
 
 A prototype that pre-screens a university application against the program's public admission requirements (here, the Master of Applied Computing at the University of Windsor). For each requirement it shows whether it appears met, may not be met, or was not found, and why. The tool never admits or rejects. The reviewer decides.
 
@@ -55,4 +53,4 @@ npm run dev          # http://localhost:3000
 
 ## Limits
 
-Document upload and extraction are not built yet, so facts are entered by hand. Grading scales exist only for LIU so far.
+Document upload and extraction are not built yet, so facts are entered by hand. The average is compared as the transcript states it (a percentage, or a GPA out of 4.0 with an admin-set equivalent). The program list starts with one program and an admin can add more.
