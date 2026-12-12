@@ -16,6 +16,7 @@ export interface EnglishResult {
   overall: number;
   bands?: { listening: number; reading: number; writing: number; speaking: number };
   testDate: string; // YYYY-MM-DD
+  sourceDocId?: string; // the uploaded file these values were read from
 }
 
 export interface Facts {
@@ -24,15 +25,17 @@ export interface Facts {
     title: string;
     field: string;
     programYears: number;
+    sourceDocId?: string;
   };
   transcript?: {
     // The overall average as the transcript states it: a percentage, or a GPA out of 4.0.
     average?: { value: number; scale: "percent" | "gpa4" };
     courses: Course[];
+    sourceDocId?: string;
   };
   english: EnglishResult[];
-  statement?: { wordCount: number };
-  letters: { kind: "academic" | "professional" }[];
+  statement?: { wordCount?: number }; // present when a statement was uploaded. The count is optional
+  letters: { kind: "academic" | "professional" | "unspecified" }[]; // one per uploaded letter
 }
 
 export type Status = "met" | "concern" | "missing";

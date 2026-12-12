@@ -196,12 +196,16 @@ function lettersRule(cfg: ProgramConfig, facts: Facts): RuleResult {
   const rule = `At least ${need.minCount} letters${need.minAcademic ? `, ${need.minAcademic} academic` : ""}`;
   if (total === 0) return result({ id: "letters", label: "Reference letters", rule, status: "missing", value: "none" });
   const ok = total >= need.minCount && academic >= need.minAcademic;
+  const notes: string[] = [];
+  const unspecified = facts.letters.filter((l) => l.kind === "unspecified").length;
+  if (need.minAcademic && unspecified) notes.push(`${unspecified} letter(s) have no type recorded, so they are not counted as academic.`);
   return result({
     id: "letters",
     label: "Reference letters",
     rule,
     status: ok ? "met" : "concern",
-    value: `${total} (${academic} academic)`,
+    value: need.minAcademic ? `${total} (${academic} academic)` : String(total),
+    notes,
   });
 }
 
@@ -209,6 +213,17 @@ function statementRule(cfg: ProgramConfig, facts: Facts): RuleResult {
   const rule = cfg.statement.minWords ? `Statement of at least ${cfg.statement.minWords} words` : "Statement included";
   const s = facts.statement;
   if (!s) return result({ id: "statement", label: "Statement of interest", rule, status: "missing", value: "not found" });
+  if (s.wordCount === undefined) {
+    // Included, but its length was not entered. Only a length rule needs it.
+    return result({
+      id: "statement",
+      label: "Statement of interest",
+      rule,
+      status: cfg.statement.minWords ? "concern" : "met",
+      value: "included, length not entered",
+      notes: cfg.statement.minWords ? ["Enter the word count to check the minimum."] : [],
+    });
+  }
   return result({
     id: "statement",
     label: "Statement of interest",

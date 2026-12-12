@@ -10,6 +10,7 @@ import { DOC_TYPES, type DocType } from "./config/program-config.js";
 import { EXTRACTABLE, ExtractError, extractFromDocument } from "./extract.js";
 import { applicationInOrg, documentInOrg, evaluationInOrg, orgApplications, orgPrograms, programInOrg } from "./scope.js";
 import { evaluate } from "./rules/evaluate.js";
+import type { Facts } from "./rules/types.js";
 import { emptyFacts, factsSchema } from "./rules/facts-schema.js";
 
 const wrap =
@@ -22,6 +23,21 @@ const OUTCOMES = ["admit", "admit_conditionally", "request_documents", "do_not_a
 
 async function audit(actor: string, action: string, entity: string, entityId?: string, detail?: unknown) {
   await getDb().insert(auditLog).values({ actor, action, entity, entityId, detail: detail ?? null });
+}
+
+// The uploaded files decide which documents were received and how many letters there are. Staff do not
+// tick these by hand. Everything else in the facts is what staff confirmed.
+async function effectiveFacts(app: { id: string; facts: Facts }): Promise<Facts> {
+  const rows = await getDb().select({ type: documents.type }).from(documents).where(eq(documents.applicationId, app.id));
+  const types = rows.map((r) => r.type as DocType);
+  const received = [...new Set(types)];
+  const letters = types.filter((t) => t === "reference_letter").map(() => ({ kind: "unspecified" as const }));
+  return {
+    ...app.facts,
+    documents: received,
+    letters,
+    statement: received.includes("statement") ? { wordCount: app.facts.statement?.wordCount } : undefined,
+  };
 }
 
 export const router = Router();
@@ -176,13 +192,39 @@ router.get("/documents/:id/file", wrap(async (req, res) => {
   res.send(Buffer.from(row.contentB64, "base64"));
 }));
 
+// Marks that staff applied this file's reading to the facts.
+router.post("/documents/:id/confirm", wrap(async (req, res) => {
+  const body = z.object({ confirmed: z.boolean() }).safeParse(req.body);
+  const doc = await documentInOrg(req.params.id, actorOf(res).orgId);
+  if (!body.success || !doc) {
+    res.status(body.success ? 404 : 400).json({ error: body.success ? "Not found" : "confirmed is required" });
+    return;
+  }
+  await getDb().update(documents).set({ confirmed: body.data.confirmed }).where(eq(documents.id, doc.id));
+  await audit(actorOf(res).userId, body.data.confirmed ? "document.apply" : "document.unapply", "document", doc.id, { type: doc.type });
+  res.status(204).end();
+}));
+
 router.delete("/documents/:id", wrap(async (req, res) => {
   const doc = await documentInOrg(req.params.id, actorOf(res).orgId);
   if (!doc) {
     res.status(404).json({ error: "Not found" });
     return;
   }
-  const [row] = await getDb().delete(documents).where(eq(documents.id, doc.id)).returning({ id: documents.id, type: documents.type });
+  // Facts that came from this file go with it, so a removed file cannot keep affecting the evaluation.
+  const db = getDb();
+  const [owner] = await db.select({ id: applications.id, facts: applications.facts }).from(applications).where(eq(applications.id, doc.applicationId));
+  if (owner) {
+    const f = owner.facts;
+    const next: Facts = {
+      ...f,
+      transcript: f.transcript?.sourceDocId === doc.id ? undefined : f.transcript,
+      degree: f.degree?.sourceDocId === doc.id ? undefined : f.degree,
+      english: f.english.filter((e) => e.sourceDocId !== doc.id),
+    };
+    await db.update(applications).set({ facts: next, updatedAt: new Date() }).where(eq(applications.id, owner.id));
+  }
+  const [row] = await db.delete(documents).where(eq(documents.id, doc.id)).returning({ id: documents.id, type: documents.type });
   await audit(actorOf(res).userId, "document.delete", "document", row.id, { type: row.type });
   res.status(204).end();
 }));
@@ -200,7 +242,7 @@ router.post("/documents/:id/extract", wrap(async (req, res) => {
   }
   try {
     const extracted = await extractFromDocument(row.type as DocType, row.contentType, row.contentB64);
-    await db.update(documents).set({ extracted }).where(eq(documents.id, row.id));
+    await db.update(documents).set({ extracted, confirmed: false }).where(eq(documents.id, row.id));
     await audit(actorOf(res).userId, "document.extract", "document", row.id, { type: row.type });
     res.json({ id: row.id, extracted });
   } catch (e) {
@@ -284,7 +326,7 @@ router.get("/applications/:id", wrap(async (req, res) => {
   const evals = await db.select().from(evaluations).where(eq(evaluations.applicationId, app.id)).orderBy(desc(evaluations.createdAt));
   const decs = await db.select().from(decisions).where(eq(decisions.applicationId, app.id)).orderBy(desc(decisions.decidedAt));
   const prog = await programInOrg(app.programId, actorOf(res).orgId);
-  res.json({ application: app, program: prog ? { id: prog.id, name: prog.name } : null, evaluations: evals, decisions: decs });
+  res.json({ application: app, program: prog ? { id: prog.id, name: prog.name, documents: prog.config.documents } : null, evaluations: evals, decisions: decs });
 }));
 
 router.put("/applications/:id/facts", wrap(async (req, res) => {
@@ -324,11 +366,12 @@ router.post("/applications/:id/evaluate", wrap(async (req, res) => {
     res.status(409).json({ error: "This application program no longer exists" });
     return;
   }
-  const result = evaluate(prog.config, app.facts);
+  const facts = await effectiveFacts(app);
+  const result = evaluate(prog.config, facts);
   const actor = actorOf(res).userId;
   const [row] = await db
     .insert(evaluations)
-    .values({ applicationId: app.id, programVersion: prog.version, configSnapshot: prog.config, factsSnapshot: app.facts, result, createdBy: actor })
+    .values({ applicationId: app.id, programVersion: prog.version, configSnapshot: prog.config, factsSnapshot: facts, result, createdBy: actor })
     .returning();
   if (app.status === "draft") await db.update(applications).set({ status: "in_review", updatedAt: new Date() }).where(eq(applications.id, app.id));
   await audit(actor, "application.evaluate", "application", app.id, { evaluationId: row.id, programVersion: prog.version });

@@ -22,6 +22,7 @@ const english = z.object({
     })
     .optional(),
   testDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  sourceDocId: z.string().uuid().optional(),
 });
 
 export const factsSchema: z.ZodType<Facts> = z.object({
@@ -31,6 +32,7 @@ export const factsSchema: z.ZodType<Facts> = z.object({
       title: z.string().min(1),
       field: z.string().min(1),
       programYears: z.number().int().min(1).max(10),
+      sourceDocId: z.string().uuid().optional(),
     })
     .optional(),
   transcript: z
@@ -39,11 +41,12 @@ export const factsSchema: z.ZodType<Facts> = z.object({
         .object({ value: z.number().min(0).max(100), scale: z.enum(["percent", "gpa4"]) })
         .optional(),
       courses: z.array(course),
+      sourceDocId: z.string().uuid().optional(),
     })
     .optional(),
   english: z.array(english),
-  statement: z.object({ wordCount: z.number().int().min(0) }).optional(),
-  letters: z.array(z.object({ kind: z.enum(["academic", "professional"]) })),
+  statement: z.object({ wordCount: z.number().int().min(0).optional() }).optional(),
+  letters: z.array(z.object({ kind: z.enum(["academic", "professional", "unspecified"]) })),
 });
 
 export const emptyFacts = (): Facts => ({ documents: [], english: [], letters: [] });

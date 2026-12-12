@@ -137,6 +137,22 @@ test("degree: a 4-year related degree meets the rule, and asking for 5 years fla
   assert.match(r.notes.join(" "), /below the 5 required/);
 });
 
+test("letters: uploads with no type count toward the total but not as academic", () => {
+  const f: Facts = { ...facts, letters: [{ kind: "unspecified" }, { kind: "unspecified" }] };
+  assert.equal(get(evaluate(DEFAULT_CONFIG, f, asOf), "letters").status, "met");
+  const strict = get(evaluate(withCfg((c) => (c.letters.minAcademic = 1)), f, asOf), "letters");
+  assert.equal(strict.status, "concern");
+  assert.match(strict.notes.join(" "), /no type recorded/);
+});
+
+test("statement: uploaded without a count is met unless a length is required", () => {
+  const f: Facts = { ...facts, statement: {} };
+  assert.equal(get(evaluate(DEFAULT_CONFIG, f, asOf), "statement").status, "met");
+  const strict = get(evaluate(withCfg((c) => (c.statement.minWords = 500)), f, asOf), "statement");
+  assert.equal(strict.status, "concern");
+  assert.match(strict.notes.join(" "), /word count/);
+});
+
 test("letters: asking for three flags two, asking for an academic one is met", () => {
   assert.equal(get(evaluate(withCfg((c) => (c.letters.minCount = 3)), facts, asOf), "letters").status, "concern");
   assert.equal(get(evaluate(withCfg((c) => (c.letters.minAcademic = 1)), facts, asOf), "letters").status, "met");
