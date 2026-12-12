@@ -65,7 +65,7 @@ function Settings() {
     setBusy(true);
     setMsg(null);
     try {
-      const r = await api<ProgramRow>("/programs", json("POST", { name: newName.trim(), copyFromId: row!.id }));
+      const r = await api<ProgramRow>("/programs", json("POST", { name: newName.trim(), copyFromId: row?.id ?? all[0]?.id }));
       setAll([...all, r]);
       setRow(r);
       setCfg(r.config);

@@ -75,6 +75,7 @@ function Dashboard() {
 
       <div className="panel">
         <header><h2>New application</h2></header>
+        {programs.length === 0 && <p className="hint" style={{ padding: "14px 18px 0", margin: 0 }}>This university has no program yet. {isAdmin ? "Add one in Settings, then come back to create an application." : "Ask an admin to add one."}</p>}
         <form className="body row" onSubmit={create}>
           <div><label>Program</label>
             <select value={programId} onChange={(e) => setProgramId(e.target.value)} required>
@@ -82,7 +83,7 @@ function Dashboard() {
             </select></div>
           <div><label>Applicant name</label><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" required /></div>
           <div><label>Intake (optional)</label><input value={intake} onChange={(e) => setIntake(e.target.value)} placeholder="Fall 2027" /></div>
-          <div className="fit"><button className="btn primary" type="submit">Create</button></div>
+          <div className="fit"><button className="btn primary" type="submit" disabled={programs.length === 0}>Create</button></div>
         </form>
       </div>
 
