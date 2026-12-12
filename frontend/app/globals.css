@@ -300,8 +300,7 @@ td a { font-weight: 600; }
 .filepick:focus-within .filebox { outline: 2px solid var(--blue); outline-offset: 1px; }
 @media (max-width: 640px) { .upload { grid-template-columns: 1fr; } }
 
-/* needs input */
-.pill.unclear { background: #e2ebf8; color: var(--blue); }
-.pill.unclear::before { content: "?"; font-weight: 800; }
-.check.unclear { border-left-color: var(--blue); }
-.tally .u { background: var(--blue); }
+/* an incomplete check looks the same as a shortfall: it needs review */
+.pill.unclear { background: var(--concern-bg); color: var(--concern); }
+.pill.unclear::before { content: "!"; font-weight: 800; }
+.check.unclear { border-left-color: #d98a1c; }

@@ -22,7 +22,7 @@ import {
 } from "@/lib/types";
 
 const num = (v: string): number | undefined => (v.trim() === "" || Number.isNaN(Number(v)) ? undefined : Number(v));
-const STATUS_TEXT = { met: "Appears met", concern: "May not be met", missing: "Not found", unclear: "Needs input" } as const;
+const STATUS_TEXT = { met: "Appears met", concern: "Needs review", missing: "Not found", unclear: "Needs review" } as const;
 
 // "CSCI350, Data Structures, 78"  or  "CSCI250, Intro to Programming, W"
 function parseCourses(text: string): Course[] {
@@ -299,7 +299,7 @@ function Page_() {
                 return (
                   <div style={{ marginBottom: 14 }}>
                     <div className="tally" role="img" aria-label={summaryText(s)}>
-                      <i className="m" style={{ width: `${(s.met / t) * 100}%` }} /><i className="c" style={{ width: `${(s.concern / t) * 100}%` }} /><i className="u" style={{ width: `${(s.unclear / t) * 100}%` }} /><i className="x" style={{ width: `${(s.missing / t) * 100}%` }} />
+                      <i className="m" style={{ width: `${(s.met / t) * 100}%` }} /><i className="c" style={{ width: `${((s.concern + s.unclear) / t) * 100}%` }} /><i className="x" style={{ width: `${(s.missing / t) * 100}%` }} />
                     </div>
                     <div className="tally-text">{summaryText(s)}</div>
                   </div>

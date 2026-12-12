@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useMe } from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
-import { counts, summaryText, type Analytics, type ApplicationListItem, type ApplicationRow, type ProgramRow, type Summary } from "@/lib/types";
+import { counts, needsReview, summaryText, type Analytics, type ApplicationListItem, type ApplicationRow, type ProgramRow, type Summary } from "@/lib/types";
 
 const pct = (n: number, s: Summary) => (n / Math.max(1, Object.values(counts(s)).reduce((a, b) => a + b, 0))) * 100;
 const STATUS_LABEL = { draft: "Draft", in_review: "In review", decided: "Decided" } as const;
@@ -108,8 +108,7 @@ function Dashboard() {
                       <>
                         <div className="tally" role="img" aria-label={summaryText(a.summary)}>
                           <i className="m" style={{ width: `${pct(a.summary.met ?? 0, a.summary)}%` }} />
-                          <i className="c" style={{ width: `${pct(a.summary.concern ?? 0, a.summary)}%` }} />
-                          <i className="u" style={{ width: `${pct(a.summary.unclear ?? 0, a.summary)}%` }} />
+                          <i className="c" style={{ width: `${pct(needsReview(a.summary), a.summary)}%` }} />
                           <i className="x" style={{ width: `${pct(a.summary.missing ?? 0, a.summary)}%` }} />
                         </div>
                         <div className="tally-text">{summaryText(a.summary)}</div>

@@ -74,10 +74,9 @@ export type Status = "met" | "concern" | "missing" | "unclear";
 // Older evaluations were saved before the "needs input" status existed, so a count can be absent.
 export type Summary = Partial<Record<Status, number>>;
 export const counts = (s: Summary) => ({ met: s.met ?? 0, concern: s.concern ?? 0, missing: s.missing ?? 0, unclear: s.unclear ?? 0 });
-export const summaryText = (s: Summary) => {
-  const c = counts(s);
-  return `${c.met} met, ${c.concern} may not be met, ${c.missing} not found${c.unclear ? `, ${c.unclear} need input` : ""}`;
-};
+// A shortfall and an incomplete check look the same on screen: both need a reviewer to look.
+export const needsReview = (s: Summary) => (s.concern ?? 0) + (s.unclear ?? 0);
+export const summaryText = (s: Summary) => `${s.met ?? 0} met, ${needsReview(s)} need review, ${s.missing ?? 0} not found`;
 
 export interface RuleResult {
   id: string;
