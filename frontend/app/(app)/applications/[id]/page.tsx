@@ -178,7 +178,7 @@ function Page_() {
 
       {step === 0 && (
         <>
-          <Documents applicationId={id} applicantName={app.applicantName} facts={facts} setFacts={setFacts} onChanged={load} onCount={setDocCount} />
+          <Documents applicationId={id} facts={facts} setFacts={setFacts} onChanged={load} onCount={setDocCount} />
         </>
       )}
       {step === 1 && (
