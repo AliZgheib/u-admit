@@ -198,7 +198,7 @@ export default function Documents({
         await load();
       }
       if (skipped.length) setMsg({ kind: "err", text: `${skipped.join(", ")}: the test date was not found in the document, so enter this result below by hand.` });
-      else if (used.length) setMsg({ kind: "ok", text: "Saved. Check the values below against the documents, then choose Save and evaluate." });
+      else if (used.length) setMsg({ kind: "ok", text: "Added to the form. Check the values against the documents, then choose Save and evaluate." });
     } catch (e) {
       fail(e, "Could not save the values");
     } finally {
@@ -251,7 +251,7 @@ export default function Documents({
         {(unread.length > 0 || unused.length > 0) && (
           <div className="row" style={{ marginTop: 14 }}>
             {unread.length > 0 && <div className="fit"><button className="btn" disabled={busy !== ""} onClick={readAll}>{busy === "all" ? "Reading..." : `Read all (${unread.length})`}</button></div>}
-            {unused.length > 0 && <div className="fit"><button className="btn" disabled={busy !== ""} onClick={() => apply(unused)}>{`Use all readings (${unused.length})`}</button></div>}
+            {unused.length > 0 && <div className="fit"><button className="btn" disabled={busy !== ""} onClick={() => apply(unused)}>{`Add all to the form (${unused.length})`}</button></div>}
           </div>
         )}
         {docs.length === 0 ? (
@@ -265,7 +265,7 @@ export default function Documents({
                   <button className="doc-file" title={d.filename} onClick={() => openFile(d.id).catch((e) => setMsg({ kind: "err", text: e.message }))}>{d.filename}</button>
                   <div className="hint">
                     {kb(d.sizeBytes)}
-                    {d.extracted != null && READABLE.includes(d.type) && <span className={`state ${d.confirmed ? "used" : ""}`}>{d.confirmed ? "In use" : "Read, not used yet"}</span>}
+                    {READABLE.includes(d.type) && <span className={`state ${d.confirmed ? "used" : ""}`}>{d.extracted == null ? "Not read yet" : d.confirmed ? "Added to the form" : "Not added yet"}</span>}
                   </div>
                 </div>
                 <div className="doc-actions">
@@ -287,7 +287,7 @@ export default function Documents({
             </header>
             <div className="modal-body">
               <p className="hint" style={{ marginTop: 0 }}>{viewing.filename}</p>
-              <div className="read-title">{viewing.confirmed ? "In use. These values are in the form. Choose Read again on the document to refresh them." : "Read by AI. Check it against the document before using it."}</div>
+              <div className="read-title">{viewing.confirmed ? "These values are in the form. Choose Read again on the document to refresh them." : "Read by AI. Check it against the document before adding it to the form."}</div>
               <dl className="read-grid">
                 {describe(viewing.type, viewing.extracted).map(([k, v]) => (
                   <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
@@ -295,7 +295,7 @@ export default function Documents({
               </dl>
               <div className="row" style={{ marginTop: 16 }}>
                 <div className="fit"><button className="btn small" onClick={() => openFile(viewing.id).catch((e) => setMsg({ kind: "err", text: e.message }))}>Open the document</button></div>
-                {!viewing.confirmed && <div className="fit"><button className="btn small primary" disabled={busy !== ""} onClick={async () => { await apply([viewing]); setViewId(null); }}>Use these values</button></div>}
+                {!viewing.confirmed && <div className="fit"><button className="btn small primary" disabled={busy !== ""} onClick={async () => { await apply([viewing]); setViewId(null); }}>Add to the form</button></div>}
               </div>
             </div>
           </div>
