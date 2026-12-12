@@ -284,13 +284,12 @@ export default function Documents({
                 <div className="doc-main">
                   <div className="doc-type">{DOC_LABELS[d.type]}</div>
                   <button className="doc-file" title={d.filename} onClick={() => openFile(d.id).catch((e) => setMsg({ kind: "err", text: e.message }))}>{d.filename}</button>
-                  <div className="hint">
-                    {kb(d.sizeBytes)}
-                    {READABLE.includes(d.type) && readingId === d.id && <span className="state reading">Reading...</span>}
-                    {d.nameCheck === "mismatch" && <span className="state bad">Name does not match</span>}
-                    {d.nameCheck === "unknown" && <span className="state">No name found</span>}
-                  </div>
-                  {d.nameCheck === "mismatch" && <div className="name-note">Name on the document: {d.holderName}. Applicant: {applicantName}.</div>}
+                  <div className="hint">{kb(d.sizeBytes)}</div>
+                  {readingId === d.id ? (
+                    <div className="reading" role="status"><i className="spinner" aria-hidden="true" />Reading the document...</div>
+                  ) : d.nameCheck === "mismatch" ? (
+                    <div className="name-note">The name on this document is {d.holderName}, not {applicantName}.</div>
+                  ) : null}
                 </div>
                 <div className="doc-actions">
                   {READABLE.includes(d.type) && d.extracted != null && !d.confirmed && <button className="btn small primary" disabled={busy !== ""} onClick={() => apply([d])}>Add to the form</button>}

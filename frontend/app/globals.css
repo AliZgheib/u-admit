@@ -328,3 +328,9 @@ a.stat:hover { background: #f3f5f8; text-decoration: none; }
 .name-note { margin-top: 4px; font-size: 13px; color: var(--bad); }
 
 .doc .state.reading { background: #e2ebf8; color: var(--blue); }
+
+/* reading loader on the file row */
+.reading { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; color: var(--blue); }
+.spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #c9d6ec; border-top-color: var(--blue); animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; border-top-color: #c9d6ec; } }
