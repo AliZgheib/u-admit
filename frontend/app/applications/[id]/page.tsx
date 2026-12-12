@@ -6,17 +6,17 @@ import Documents from "@/components/Documents";
 import Shell from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
 import {
-  DOC_LABELS,
-  DOC_TYPES,
   OUTCOMES,
   OUTCOME_LABELS,
   type ApplicationRow,
   type Course,
+  type DocType,
   type DecisionRow,
   type EnglishResult,
   type EvaluationRow,
   type Facts,
   type Outcome,
+  type Requirement,
   type TestKey,
 } from "@/lib/types";
 
@@ -48,6 +48,7 @@ function Page_() {
   const [evals, setEvals] = useState<EvaluationRow[]>([]);
   const [decs, setDecs] = useState<DecisionRow[]>([]);
   const [programName, setProgramName] = useState("");
+  const [requirements, setRequirements] = useState<Record<DocType, Requirement> | null>(null);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [paste, setPaste] = useState("");
@@ -57,12 +58,13 @@ function Page_() {
 
   const load = useCallback(async () => {
     try {
-      const d = await api<{ application: ApplicationRow; program: { id: string; name: string } | null; evaluations: EvaluationRow[]; decisions: DecisionRow[] }>(`/applications/${id}`);
+      const d = await api<{ application: ApplicationRow; program: { id: string; name: string; documents: Record<DocType, Requirement> } | null; evaluations: EvaluationRow[]; decisions: DecisionRow[] }>(`/applications/${id}`);
       setApp(d.application);
       setFacts(d.application.facts);
       setEvals(d.evaluations);
       setDecs(d.decisions);
       setProgramName(d.program?.name ?? "");
+      setRequirements(d.program?.documents ?? null);
     } catch (e) {
       setMsg({ kind: "err", text: e instanceof Error ? e.message : "Failed to load" });
     }
@@ -75,9 +77,6 @@ function Page_() {
 
   const set = (patch: Partial<Facts>) => setFacts({ ...facts, ...patch });
   const tr = facts.transcript ?? { courses: [] };
-  const letters = (k: "academic" | "professional") => facts.letters.filter((l) => l.kind === k).length;
-  const setLetters = (k: "academic" | "professional", n: number) =>
-    set({ letters: [...facts.letters.filter((l) => l.kind !== k), ...Array.from({ length: Math.max(0, n) }, () => ({ kind: k }))] });
 
   async function saveFacts(): Promise<boolean> {
     try {
@@ -140,20 +139,7 @@ function Page_() {
 
       <div className="split">
         <div>
-          <Documents applicationId={id} facts={facts} setFacts={setFacts} />
-          <div className="panel">
-            <header><h2>Documents received</h2></header>
-            <div className="body grid2">
-              {DOC_TYPES.map((t) => (
-                <label className="inline" key={t}>
-                  <input type="checkbox" checked={facts.documents.includes(t)}
-                    onChange={(e) => set({ documents: e.target.checked ? [...facts.documents, t] : facts.documents.filter((x) => x !== t) })} />
-                  {DOC_LABELS[t]}
-                </label>
-              ))}
-            </div>
-          </div>
-
+          <Documents applicationId={id} facts={facts} setFacts={setFacts} requirements={requirements} onChanged={load} />
           <div className="panel">
             <header><h2>Degree</h2></header>
             <div className="body row">
@@ -221,11 +207,11 @@ function Page_() {
           </div>
 
           <div className="panel">
-            <header><h2>Statement and reference letters</h2></header>
+            <header><h2>Statement and letters</h2></header>
             <div className="body row">
-              <div><label>Statement word count</label><input type="number" value={facts.statement?.wordCount ?? ""} onChange={(e) => { const n = num(e.target.value); set({ statement: n === undefined ? undefined : { wordCount: n } }); }} /></div>
-              <div><label>Academic letters</label><input type="number" min={0} value={letters("academic")} onChange={(e) => setLetters("academic", num(e.target.value) ?? 0)} /></div>
-              <div><label>Professional letters</label><input type="number" min={0} value={letters("professional")} onChange={(e) => setLetters("professional", num(e.target.value) ?? 0)} /></div>
+              <div><label>Statement word count (optional)</label><input type="number" min={0} value={facts.statement?.wordCount ?? ""} onChange={(e) => set({ statement: { wordCount: num(e.target.value) } })} />
+                <p className="hint">Only needed if the program sets a minimum length.</p></div>
+              <div><label>Reference letters</label><p style={{ margin: "8px 0 0" }}>{facts.letters.length === 0 ? "Counted from the uploaded letters" : facts.letters.length}</p></div>
             </div>
           </div>
 

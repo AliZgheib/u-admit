@@ -189,3 +189,5 @@ td a { font-weight: 600; }
 .read dt { font-size: 12.5px; color: var(--muted); }
 .read dd { margin: 1px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .doc { grid-template-columns: minmax(0, 1fr); } }
+.checklist { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.read.used { border-left-color: var(--met); background: #f3faf6; }

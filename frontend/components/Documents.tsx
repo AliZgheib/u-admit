@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { json, useApi, useOpenFile } from "@/lib/api";
-import { DOC_LABELS, DOC_TYPES, type Course, type DocType, type DocumentRow, type EnglishResult, type Facts } from "@/lib/types";
+import { DOC_LABELS, DOC_TYPES, type Course, type DocType, type DocumentRow, type EnglishResult, type Facts, type Requirement } from "@/lib/types";
 
 const READABLE: DocType[] = ["transcript", "english_test", "degree_certificate"];
 
@@ -36,36 +36,58 @@ function describe(type: DocType, x: unknown): [string, string][] {
   return [["Degree", d.title], ["Field", d.field || "not shown"], ["Program length", d.programYears ? `${d.programYears} years` : "not stated, check the Degree section"]];
 }
 
-// Puts a reading into the facts form. The reviewer still edits and confirms before evaluating.
-function applyReading(type: DocType, x: unknown, facts: Facts): Facts {
-  const documents = facts.documents.includes(type) ? facts.documents : [...facts.documents, type];
+// Puts a reading into the facts. Each part remembers its file, so applying the same file again replaces
+// its values instead of adding a second copy, and removing the file can take them out. Returns null when
+// the reading cannot be saved as facts yet.
+function applyReading(type: DocType, x: unknown, facts: Facts, docId: string): Facts | null {
   if (type === "transcript") {
     const t = x as TranscriptRead;
     return {
       ...facts,
-      documents,
       transcript: {
         average: t.average ?? undefined,
         courses: t.courses.map((c) => ({ code: c.code, title: c.title, percent: c.percent, status: c.status, ...(c.term ? { term: c.term } : {}) })),
+        sourceDocId: docId,
       },
     };
   }
   if (type === "english_test") {
     const e = x as EnglishRead;
+    if (!e.testDate) return null;
     const parts = e.listening != null && e.reading != null && e.writing != null && e.speaking != null;
     const result: EnglishResult = {
       test: e.test,
       overall: e.overall,
-      testDate: e.testDate ?? "",
+      testDate: e.testDate,
+      sourceDocId: docId,
       ...(parts ? { bands: { listening: e.listening!, reading: e.reading!, writing: e.writing!, speaking: e.speaking! } } : {}),
     };
-    return { ...facts, documents, english: [...facts.english, result] };
+    return { ...facts, english: [...facts.english.filter((r) => r.sourceDocId !== docId), result] };
   }
   const d = x as DegreeRead;
-  return { ...facts, documents, degree: { title: d.title, field: d.field, programYears: d.programYears ?? facts.degree?.programYears ?? 4 } };
+  return { ...facts, degree: { title: d.title, field: d.field, programYears: d.programYears ?? facts.degree?.programYears ?? 4, sourceDocId: docId } };
 }
 
-export default function Documents({ applicationId, facts, setFacts }: { applicationId: string; facts: Facts; setFacts: (f: Facts) => void }) {
+// True when applying would overwrite values that did not come from this file.
+function overwrites(type: DocType, facts: Facts, docId: string): boolean {
+  if (type === "transcript") return !!facts.transcript && facts.transcript.sourceDocId !== docId && (facts.transcript.courses.length > 0 || facts.transcript.average !== undefined);
+  if (type === "degree_certificate") return !!facts.degree && facts.degree.sourceDocId !== docId;
+  return false;
+}
+
+export default function Documents({
+  applicationId,
+  facts,
+  setFacts,
+  requirements,
+  onChanged,
+}: {
+  applicationId: string;
+  facts: Facts;
+  setFacts: (f: Facts) => void;
+  requirements: Record<DocType, Requirement> | null;
+  onChanged: () => void;
+}) {
   const api = useApi();
   const openFile = useOpenFile();
   const [docs, setDocs] = useState<DocumentRow[]>([]);
@@ -86,6 +108,11 @@ export default function Documents({ applicationId, facts, setFacts }: { applicat
     load();
   }, [load]);
 
+  const fail = (e: unknown, fallback: string) => setMsg({ kind: "err", text: e instanceof Error ? e.message : fallback });
+  const readable = docs.filter((d) => READABLE.includes(d.type));
+  const unread = readable.filter((d) => d.extracted == null);
+  const unused = readable.filter((d) => d.extracted != null && !d.confirmed);
+
   async function upload() {
     if (!file) return;
     setBusy("upload");
@@ -97,47 +124,113 @@ export default function Documents({ applicationId, facts, setFacts }: { applicat
       await api(`/applications/${applicationId}/documents`, { method: "POST", body: form });
       setFile(null);
       setFileKey((k) => k + 1);
-      if (!facts.documents.includes(type)) setFacts({ ...facts, documents: [...facts.documents, type] });
       await load();
       setMsg({ kind: "ok", text: "Uploaded." });
     } catch (e) {
-      setMsg({ kind: "err", text: e instanceof Error ? e.message : "Upload failed" });
+      fail(e, "Upload failed");
     } finally {
       setBusy("");
     }
+  }
+
+  async function readOne(d: DocumentRow) {
+    await api(`/documents/${d.id}/extract`, json("POST", {}));
   }
 
   async function read(d: DocumentRow) {
     setBusy(d.id);
     setMsg(null);
     try {
-      await api(`/documents/${d.id}/extract`, json("POST", {}));
+      await readOne(d);
       await load();
     } catch (e) {
-      setMsg({ kind: "err", text: e instanceof Error ? e.message : "Could not read the document" });
+      fail(e, "Could not read the document");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function readAll() {
+    setBusy("all");
+    setMsg(null);
+    const failed: string[] = [];
+    for (const d of unread) {
+      try {
+        await readOne(d);
+      } catch {
+        failed.push(d.filename);
+      }
+    }
+    await load();
+    setBusy("");
+    setMsg(failed.length ? { kind: "err", text: `Could not read: ${failed.join(", ")}.` } : { kind: "ok", text: "All documents read. Check each one, then use the values." });
+  }
+
+  // Saves the new facts right away and records which files they came from, so a refresh keeps them.
+  async function apply(list: DocumentRow[]) {
+    setBusy("apply");
+    setMsg(null);
+    try {
+      let next = facts;
+      const skipped: string[] = [];
+      const used: DocumentRow[] = [];
+      for (const d of list) {
+        if (overwrites(d.type, next, d.id) && !window.confirm(`This replaces the ${DOC_LABELS[d.type].toLowerCase()} values already in the form. Continue?`)) continue;
+        const r = applyReading(d.type, d.extracted, next, d.id);
+        if (!r) {
+          skipped.push(d.filename);
+          continue;
+        }
+        next = r;
+        used.push(d);
+      }
+      if (used.length) {
+        await api(`/applications/${applicationId}/facts`, json("PUT", next));
+        for (const d of used) await api(`/documents/${d.id}/confirm`, json("POST", { confirmed: true }));
+        setFacts(next);
+        await load();
+      }
+      if (skipped.length) setMsg({ kind: "err", text: `${skipped.join(", ")}: the test date was not found in the document, so enter this result below by hand.` });
+      else if (used.length) setMsg({ kind: "ok", text: "Saved. Check the values below against the documents, then choose Save and evaluate." });
+    } catch (e) {
+      fail(e, "Could not save the values");
     } finally {
       setBusy("");
     }
   }
 
   async function remove(d: DocumentRow) {
-    if (!window.confirm(`Remove ${d.filename}?`)) return;
+    const extra = d.confirmed ? " The values taken from it are removed from the form too." : "";
+    if (!window.confirm(`Remove ${d.filename}?${extra}`)) return;
     setBusy(d.id);
     try {
       await api(`/documents/${d.id}`, { method: "DELETE" });
       await load();
+      onChanged();
     } catch (e) {
-      setMsg({ kind: "err", text: e instanceof Error ? e.message : "Could not remove" });
+      fail(e, "Could not remove");
     } finally {
       setBusy("");
     }
   }
+
+  const have = new Set(docs.map((d) => d.type));
+  const checklist = requirements ? DOC_TYPES.filter((t) => requirements[t] !== "off") : [];
 
   return (
     <div className="panel">
       <header><h2>Documents</h2><span className="hint">PDF, PNG, JPEG or WEBP, up to 4 MB</span></header>
       <div className="body">
         {msg && <div className={`msg ${msg.kind}`}>{msg.text}</div>}
+        {checklist.length > 0 && (
+          <div className="checklist">
+            {checklist.map((t) => {
+              const ok = have.has(t);
+              const need = requirements![t] === "required";
+              return <span key={t} className={`pill ${ok ? "met" : need ? "concern" : ""}`}>{DOC_LABELS[t]}{ok ? "" : need ? ": missing" : " (optional)"}</span>;
+            })}
+          </div>
+        )}
         <div className="row">
           <div><label>Document type</label>
             <select value={type} onChange={(e) => setType(e.target.value as DocType)}>
@@ -147,6 +240,12 @@ export default function Documents({ applicationId, facts, setFacts }: { applicat
             <input key={fileKey} type="file" accept="application/pdf,image/png,image/jpeg,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
           <div className="fit"><button className="btn primary" disabled={!file || busy === "upload"} onClick={upload}>{busy === "upload" ? "Uploading..." : "Upload"}</button></div>
         </div>
+        {(unread.length > 0 || unused.length > 0) && (
+          <div className="row" style={{ marginTop: 14 }}>
+            {unread.length > 0 && <div className="fit"><button className="btn" disabled={busy !== ""} onClick={readAll}>{busy === "all" ? "Reading..." : `Read all (${unread.length})`}</button></div>}
+            {unused.length > 0 && <div className="fit"><button className="btn" disabled={busy !== ""} onClick={() => apply(unused)}>{`Use all readings (${unused.length})`}</button></div>}
+          </div>
+        )}
         {docs.length === 0 ? (
           <p className="hint" style={{ marginTop: 14 }}>No documents yet. Upload the transcript and the English test first. The tool reads them and fills in the facts below.</p>
         ) : (
@@ -159,18 +258,18 @@ export default function Documents({ applicationId, facts, setFacts }: { applicat
                   <div className="hint">{kb(d.sizeBytes)}</div>
                 </div>
                 <div className="doc-actions">
-                  {READABLE.includes(d.type) && <button className="btn small" disabled={busy === d.id} onClick={() => read(d)}>{busy === d.id ? "Reading..." : d.extracted != null ? "Read again" : "Read with AI"}</button>}
-                  <button className="btn small danger" disabled={busy === d.id} onClick={() => remove(d)}>Remove</button>
+                  {READABLE.includes(d.type) && <button className="btn small" disabled={busy !== ""} onClick={() => read(d)}>{busy === d.id ? "Reading..." : d.extracted != null ? "Read again" : "Read with AI"}</button>}
+                  <button className="btn small danger" disabled={busy !== ""} onClick={() => remove(d)}>Remove</button>
                 </div>
                 {d.extracted != null && READABLE.includes(d.type) && (
-                  <div className="read">
-                    <div className="read-title">Read by AI. Check it against the document before using it.</div>
+                  <div className={`read ${d.confirmed ? "used" : ""}`}>
+                    <div className="read-title">{d.confirmed ? "In use. These values are in the form below. Read again to refresh them." : "Read by AI. Check it against the document before using it."}</div>
                     <dl>
                       {describe(d.type, d.extracted).map(([k, v]) => (
                         <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
                       ))}
                     </dl>
-                    <button className="btn small primary" onClick={() => { setFacts(applyReading(d.type, d.extracted, facts)); setMsg({ kind: "ok", text: "Filled in below. Check it against the document, fix anything wrong, then choose Save and evaluate." }); }}>Use these values</button>
+                    {!d.confirmed && <button className="btn small primary" disabled={busy !== ""} onClick={() => apply([d])}>Use these values</button>}
                   </div>
                 )}
               </li>

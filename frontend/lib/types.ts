@@ -57,15 +57,16 @@ export interface EnglishResult {
   overall: number;
   bands?: { listening: number; reading: number; writing: number; speaking: number };
   testDate: string;
+  sourceDocId?: string;
 }
 
 export interface Facts {
-  documents: DocType[];
-  degree?: { title: string; field: string; programYears: number };
-  transcript?: { average?: { value: number; scale: "percent" | "gpa4" }; courses: Course[] };
+  documents: DocType[]; // filled in by the server from the uploads
+  degree?: { title: string; field: string; programYears: number; sourceDocId?: string };
+  transcript?: { average?: { value: number; scale: "percent" | "gpa4" }; courses: Course[]; sourceDocId?: string };
   english: EnglishResult[];
-  statement?: { wordCount: number };
-  letters: { kind: "academic" | "professional" }[];
+  statement?: { wordCount?: number };
+  letters: { kind: "academic" | "professional" | "unspecified" }[];
 }
 
 export type Status = "met" | "concern" | "missing";
@@ -153,5 +154,6 @@ export interface DocumentRow {
   contentType: string;
   sizeBytes: number;
   extracted: unknown;
+  confirmed: boolean;
   uploadedAt: string;
 }
