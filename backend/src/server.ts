@@ -62,9 +62,17 @@ app.post("/api/decision", (req, res) => {
   res.json({ saved: true, total: log.length });
 });
 
-app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  console.error(err);
-  res.status(500).json({ error: "Something went wrong" });
+app.use((err: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error(req.method, req.path, err);
+  // Upload and body errors carry a 4xx status and are safe to name. Anything else stays generic,
+  // with only its type so a report can be traced in the server logs.
+  const e = err as { status?: number; statusCode?: number; name?: string; code?: string; type?: string };
+  const status = e.status ?? e.statusCode;
+  if (status && status >= 400 && status < 500) {
+    res.status(status).json({ error: "The request could not be read (" + (e.type ?? e.code ?? e.name ?? status) + ")." });
+    return;
+  }
+  res.status(500).json({ error: "Something went wrong (" + (e.name ?? "Error") + (e.code ? ", " + e.code : "") + ")" });
 });
 
 app.listen(PORT, () => {
