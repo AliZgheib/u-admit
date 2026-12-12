@@ -47,6 +47,7 @@ function Page_() {
   const [evals, setEvals] = useState<EvaluationRow[]>([]);
   const [decs, setDecs] = useState<DecisionRow[]>([]);
   const [programName, setProgramName] = useState("");
+  const [statementMinWords, setStatementMinWords] = useState(0);
   const [coursesOpen, setCoursesOpen] = useState(false);
   const [onlyFlagged, setOnlyFlagged] = useState(false);
   useEffect(() => {
@@ -65,13 +66,14 @@ function Page_() {
 
   const load = useCallback(async () => {
     try {
-      const d = await api<{ application: ApplicationRow; program: { id: string; name: string; documents: Record<DocType, Requirement> } | null; evaluations: EvaluationRow[]; decisions: DecisionRow[] }>(`/applications/${id}`);
+      const d = await api<{ application: ApplicationRow; program: { id: string; name: string; documents: Record<DocType, Requirement>; statementMinWords: number } | null; evaluations: EvaluationRow[]; decisions: DecisionRow[] }>(`/applications/${id}`);
       setApp(d.application);
       setFacts(d.application.facts);
       setEvals(d.evaluations);
       setDecs(d.decisions);
       setProgramName(d.program?.name ?? "");
       setRequirements(d.program?.documents ?? null);
+      setStatementMinWords(d.program?.statementMinWords ?? 0);
     } catch (e) {
       setMsg({ kind: "err", text: e instanceof Error ? e.message : "Failed to load" });
     }
@@ -235,14 +237,16 @@ function Page_() {
             </div>
           </div>
 
-          <div className="panel">
-            <header><h2>Statement and letters</h2></header>
-            <div className="body row">
-              <div><label>Statement word count (optional)</label><input type="number" min={0} value={facts.statement?.wordCount ?? ""} onChange={(e) => set({ statement: { wordCount: num(e.target.value) } })} />
-                <p className="hint">Only needed if the program sets a minimum length.</p></div>
-              <div><label>Reference letters</label><p style={{ margin: "8px 0 0" }}>{facts.letters.length === 0 ? "Counted from the uploaded letters" : facts.letters.length}</p></div>
+          {statementMinWords > 0 && (
+            <div className="panel">
+              <header><h2>Statement of interest</h2></header>
+              <div className="body">
+                <label>Word count</label>
+                <input type="number" min={0} value={facts.statement?.wordCount ?? ""} onChange={(e) => set({ statement: { wordCount: num(e.target.value) } })} />
+                <p className="hint">This program asks for at least {statementMinWords} words. Enter the count from the statement.</p>
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="row">
             <div className="fit"><button className="btn" disabled={busy} onClick={save}>Save facts</button></div>

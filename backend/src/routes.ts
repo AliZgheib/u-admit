@@ -326,7 +326,7 @@ router.get("/applications/:id", wrap(async (req, res) => {
   const evals = await db.select().from(evaluations).where(eq(evaluations.applicationId, app.id)).orderBy(desc(evaluations.createdAt));
   const decs = await db.select().from(decisions).where(eq(decisions.applicationId, app.id)).orderBy(desc(decisions.decidedAt));
   const prog = await programInOrg(app.programId, actorOf(res).orgId);
-  res.json({ application: app, program: prog ? { id: prog.id, name: prog.name, documents: prog.config.documents } : null, evaluations: evals, decisions: decs });
+  res.json({ application: app, program: prog ? { id: prog.id, name: prog.name, documents: prog.config.documents, statementMinWords: prog.config.statement.minWords } : null, evaluations: evals, decisions: decs });
 }));
 
 router.put("/applications/:id/facts", wrap(async (req, res) => {
