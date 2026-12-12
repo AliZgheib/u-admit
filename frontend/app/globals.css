@@ -257,3 +257,10 @@ td a { font-weight: 600; }
 .timeline p { margin: 6px 0 0; padding: 6px 10px; background: #f6f8fa; border-radius: var(--radius); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
 .eval-line { margin-top: 6px; }
 .still-needed { margin: 0 0 14px; font-size: 13.5px; color: var(--concern); }
+
+/* padding consistency: content starts 18px in everywhere */
+.panel > table th:first-child, .panel > table td:first-child { padding-left: 18px; }
+.panel > table th:last-child, .panel > table td:last-child { padding-right: 18px; }
+.body > .hist:first-child { margin-top: 0; border-top: 0; }
+.modal header { padding: 12px 18px; }
+.modal-body { padding: 18px; }

@@ -334,21 +334,23 @@ function Page_() {
           {evals.length > 1 && (
             <div className="panel">
               <header><h2>Earlier evaluations</h2></header>
-              <ul className="hist">
-                {evals.slice(1).map((e) => {
-                  const sm = e.result.summary;
-                  const total = sm.met + sm.concern + sm.missing;
-                  const toCheck = sm.concern + sm.missing;
-                  return (
-                    <li key={e.id}>
-                      <div className="hist-top"><time>{new Date(e.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time><span className="hint">settings v{e.programVersion}</span></div>
-                      <div className="eval-line">
-                        <span className={`pill ${toCheck === 0 ? "met" : "concern"}`}>{toCheck === 0 ? `All ${total} met` : `${sm.met} of ${total} met, ${toCheck} to check`}</span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+              <div className="body">
+                <ul className="hist">
+                  {evals.slice(1).map((e) => {
+                    const sm = e.result.summary;
+                    const total = sm.met + sm.concern + sm.missing;
+                    const toCheck = sm.concern + sm.missing;
+                    return (
+                      <li key={e.id}>
+                        <div className="hist-top"><time>{new Date(e.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time><span className="hint">settings v{e.programVersion}</span></div>
+                        <div className="eval-line">
+                          <span className={`pill ${toCheck === 0 ? "met" : "concern"}`}>{toCheck === 0 ? `All ${total} met` : `${sm.met} of ${total} met, ${toCheck} to check`}</span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             </div>
           )}
         </div>
