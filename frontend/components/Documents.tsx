@@ -96,6 +96,13 @@ export default function Documents({
   const [fileKey, setFileKey] = useState(0);
   const [busy, setBusy] = useState<string>("");
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [viewId, setViewId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!viewId) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setViewId(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [viewId]);
 
   const load = useCallback(async () => {
     try {
@@ -214,6 +221,7 @@ export default function Documents({
     }
   }
 
+  const viewing = docs.find((d) => d.id === viewId) ?? null;
   const have = new Set(docs.map((d) => d.type));
   const checklist = requirements ? DOC_TYPES.filter((t) => requirements[t] !== "off") : [];
 
@@ -255,28 +263,44 @@ export default function Documents({
                 <div className="doc-main">
                   <div className="doc-type">{DOC_LABELS[d.type]}</div>
                   <button className="doc-file" title={d.filename} onClick={() => openFile(d.id).catch((e) => setMsg({ kind: "err", text: e.message }))}>{d.filename}</button>
-                  <div className="hint">{kb(d.sizeBytes)}</div>
+                  <div className="hint">
+                    {kb(d.sizeBytes)}
+                    {d.extracted != null && READABLE.includes(d.type) && <span className={`state ${d.confirmed ? "used" : ""}`}>{d.confirmed ? "In use" : "Read, not used yet"}</span>}
+                  </div>
                 </div>
                 <div className="doc-actions">
                   {READABLE.includes(d.type) && <button className="btn small" disabled={busy !== ""} onClick={() => read(d)}>{busy === d.id ? "Reading..." : d.extracted != null ? "Read again" : "Read with AI"}</button>}
+                  {d.extracted != null && READABLE.includes(d.type) && <button className="btn small" onClick={() => setViewId(d.id)}>View reading</button>}
                   <button className="btn small danger" disabled={busy !== ""} onClick={() => remove(d)}>Remove</button>
                 </div>
-                {d.extracted != null && READABLE.includes(d.type) && (
-                  <div className={`read ${d.confirmed ? "used" : ""}`}>
-                    <div className="read-title">{d.confirmed ? "In use. These values are in the form below. Read again to refresh them." : "Read by AI. Check it against the document before using it."}</div>
-                    <dl>
-                      {describe(d.type, d.extracted).map(([k, v]) => (
-                        <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
-                      ))}
-                    </dl>
-                    {!d.confirmed && <button className="btn small primary" disabled={busy !== ""} onClick={() => apply([d])}>Use these values</button>}
-                  </div>
-                )}
               </li>
             ))}
           </ul>
         )}
       </div>
+      {viewing && viewing.extracted != null && (
+        <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setViewId(null); }}>
+          <div className="modal narrow" role="dialog" aria-modal="true" aria-label="What the tool read">
+            <header>
+              <h2>{DOC_LABELS[viewing.type]}</h2>
+              <button className="btn small" onClick={() => setViewId(null)}>Close</button>
+            </header>
+            <div className="modal-body">
+              <p className="hint" style={{ marginTop: 0 }}>{viewing.filename}</p>
+              <div className="read-title">{viewing.confirmed ? "In use. These values are in the form. Choose Read again on the document to refresh them." : "Read by AI. Check it against the document before using it."}</div>
+              <dl className="read-grid">
+                {describe(viewing.type, viewing.extracted).map(([k, v]) => (
+                  <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
+                ))}
+              </dl>
+              <div className="row" style={{ marginTop: 16 }}>
+                <div className="fit"><button className="btn small" onClick={() => openFile(viewing.id).catch((e) => setMsg({ kind: "err", text: e.message }))}>Open the document</button></div>
+                {!viewing.confirmed && <div className="fit"><button className="btn small primary" disabled={busy !== ""} onClick={async () => { await apply([viewing]); setViewId(null); }}>Use these values</button></div>}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
