@@ -256,7 +256,7 @@ function Page_() {
 
         <div className="sticky">
           <div className="panel">
-            <header><h2>What the tool found</h2>{latest && <span className="hint">{new Date(latest.createdAt).toLocaleString()} · settings v{latest.programVersion}</span>}</header>
+            <header><h2>What the tool found</h2>{latest && <span className="hint">{new Date(latest.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}, settings v{latest.programVersion}</span>}</header>
             <div className="body">
               {latest && (() => {
                 const s = latest.result.summary;
@@ -270,18 +270,35 @@ function Page_() {
                   </div>
                 );
               })()}
-              {!latest ? <p className="hint">Not evaluated yet. Fill in the facts and choose Save and evaluate.</p> : <div className="ledger">{latest.result.results.map((r) => (
-                <div className={`card ${r.status}`} key={r.id}>
-                  <div className="top"><h3>{r.label}{!r.required && " (optional)"}</h3><span className={`pill ${r.status}`}>{STATUS_TEXT[r.status]}</span></div>
-                  <div className="rule">{r.rule}</div>
-                  <div className="val">Found: <b>{r.value}</b></div>
-                  {r.notes.length > 0 && <ul>{r.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
-                  <div className="verdict">Is the tool right?
-                    <button className={`btn small yes ${verdicts[r.id] === true ? "on" : ""}`} onClick={() => answer(r.id, true)}>Yes</button>
-                    <button className={`btn small no ${verdicts[r.id] === false ? "on" : ""}`} onClick={() => answer(r.id, false)}>No</button>
-                  </div>
-                </div>
-              ))}</div>}
+              {!latest ? <p className="hint">Not evaluated yet. Fill in the facts and choose Save and evaluate.</p> : (() => {
+                const docRows = latest.result.results.filter((r) => r.id.startsWith("doc_"));
+                const checks = latest.result.results.filter((r) => !r.id.startsWith("doc_"));
+                return (
+                  <>
+                    <div className="group-title">Documents</div>
+                    <div className="docline">
+                      {docRows.map((r) => (
+                        <span key={r.id} className={`pill ${r.status}`}>{r.label}{!r.required && " (optional)"}{r.status !== "met" && ": not received"}</span>
+                      ))}
+                    </div>
+                    <div className="group-title">Checks</div>
+                    <div className="checks">
+                      {checks.map((r) => (
+                        <div className={`check ${r.status}`} key={r.id}>
+                          <div className="check-head"><h3>{r.label}</h3><span className={`pill ${r.status}`}>{STATUS_TEXT[r.status]}</span></div>
+                          <div className="check-val">{r.value}</div>
+                          <div className="check-rule">Asked: {r.rule}</div>
+                          {r.notes.length > 0 && <ul className="check-notes">{r.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
+                          <div className="verdict">Is this right?
+                            <button className={`btn small yes ${verdicts[r.id] === true ? "on" : ""}`} onClick={() => answer(r.id, true)}>Yes</button>
+                            <button className={`btn small no ${verdicts[r.id] === false ? "on" : ""}`} onClick={() => answer(r.id, false)}>No</button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </div>
 
@@ -292,13 +309,17 @@ function Page_() {
               <div className="seg">
                 {OUTCOMES.map((o) => <button key={o} className={outcome === o ? "on" : ""} onClick={() => setOutcome(o)}>{OUTCOME_LABELS[o]}</button>)}
               </div>
-              <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Reason (optional)" />
+              <textarea rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Reason (optional)" />
               <div style={{ marginTop: 10 }}><button className="btn primary" disabled={busy} onClick={decide}>Record decision</button></div>
               {decs.length > 0 && (
-                <table style={{ marginTop: 14 }}>
-                  <thead><tr><th>Decision</th><th>Note</th><th>When</th></tr></thead>
-                  <tbody>{decs.map((d) => <tr key={d.id}><td>{OUTCOME_LABELS[d.outcome]}</td><td>{d.note}</td><td>{new Date(d.decidedAt).toLocaleString()}</td></tr>)}</tbody>
-                </table>
+                <ul className="hist">
+                  {decs.map((d) => (
+                    <li key={d.id}>
+                      <div className="hist-top"><b>{OUTCOME_LABELS[d.outcome]}</b><time>{new Date(d.decidedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time></div>
+                      {d.note && <p>{d.note}</p>}
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
           </div>
@@ -306,13 +327,18 @@ function Page_() {
           {evals.length > 1 && (
             <div className="panel">
               <header><h2>Earlier evaluations</h2></header>
-              <table>
-                <thead><tr><th>When</th><th>Settings</th><th>Result</th></tr></thead>
-                <tbody>{evals.slice(1).map((e) => (
-                  <tr key={e.id}><td>{new Date(e.createdAt).toLocaleString()}</td><td>v{e.programVersion}</td>
-                    <td>{e.result.summary.met} met, {e.result.summary.concern} may not be met, {e.result.summary.missing} not found</td></tr>
-                ))}</tbody>
-              </table>
+              <ul className="hist">
+                {evals.slice(1).map((e) => (
+                  <li key={e.id}>
+                    <div className="hist-top"><time>{new Date(e.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time><span className="hint">settings v{e.programVersion}</span></div>
+                    <div className="counts">
+                      <span className="pill met" title={`${e.result.summary.met} met`}>{e.result.summary.met}</span>
+                      <span className="pill concern" title={`${e.result.summary.concern} may not be met`}>{e.result.summary.concern}</span>
+                      <span className="pill missing" title={`${e.result.summary.missing} not found`}>{e.result.summary.missing}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
         </div>
