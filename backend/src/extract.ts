@@ -53,6 +53,7 @@ const TASKS: Partial<Record<DocType, string>> = {
 - term: the term or year if shown, otherwise null.`,
   english_test: `This is an English test report. test is ielts, toefl or duolingo. overall is the overall score.
 listening, reading, writing and speaking are the four part scores when the report lists them, otherwise null.
+A Duolingo report gives Literacy, Comprehension, Conversation and Production subscores. Those are different measures, not these four parts, so for Duolingo use null for all four.
 testDate is the test date as YYYY-MM-DD, or null if it is not shown.`,
   degree_certificate: `This is a degree certificate or diploma. title is the degree name as written. field is the subject or major as written (an empty string if none is shown).
 programYears is the length of the program only if the document states it, otherwise null.`,
