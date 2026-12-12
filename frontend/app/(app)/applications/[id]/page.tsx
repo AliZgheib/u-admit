@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Documents from "@/components/Documents";
 import { json, useApi } from "@/lib/api";
 import {
@@ -48,6 +48,10 @@ function Page_() {
   const [decs, setDecs] = useState<DecisionRow[]>([]);
   const [programName, setProgramName] = useState("");
   const [statementMinWords, setStatementMinWords] = useState(0);
+  const [step, setStep] = useState(0);
+  const [docCount, setDocCount] = useState<number | null>(null);
+  const stepStarted = useRef(false);
+  const go = (i: number) => { setStep(i); window.scrollTo(0, 0); };
   const [coursesOpen, setCoursesOpen] = useState(false);
   const [onlyFlagged, setOnlyFlagged] = useState(false);
   useEffect(() => {
@@ -74,6 +78,12 @@ function Page_() {
       setProgramName(d.program?.name ?? "");
       setRequirements(d.program?.documents ?? null);
       setStatementMinWords(d.program?.statementMinWords ?? 0);
+      if (!stepStarted.current) {
+        stepStarted.current = true;
+        setStep(d.evaluations.length > 0 ? 2 : 0);
+      }
+      const files = await api<unknown[]>(`/applications/${id}/documents`);
+      setDocCount(files.length);
     } catch (e) {
       setMsg({ kind: "err", text: e instanceof Error ? e.message : "Failed to load" });
     }
@@ -115,6 +125,7 @@ function Page_() {
       await api(`/applications/${id}/evaluate`, { method: "POST" });
       setVerdicts({});
       await load();
+      go(2);
     }, "Evaluated with the current settings.");
 
   const latest = evals[0];
@@ -140,15 +151,40 @@ function Page_() {
     setEnglish(i, { bands: { listening: 0, reading: 0, writing: 0, speaking: 0, ...facts.english[i].bands, [k]: num(v) ?? 0 } });
   const setCourse = (i: number, patch: Partial<Course>) => set({ transcript: { ...tr, courses: tr.courses.map((c, j) => (j === i ? { ...c, ...patch } : c)) } });
 
+  const sum = latest?.result.summary;
+  const sumTotal = sum ? sum.met + sum.concern + sum.missing : 0;
+  const steps = [
+    { name: "Documents", sub: docCount === null ? "" : `${docCount} file${docCount === 1 ? "" : "s"}`, done: (docCount ?? 0) > 0 },
+    { name: "Applicant facts", sub: latest ? "Evaluated" : "Check what was read", done: !!latest },
+    { name: "Results", sub: sum ? (sum.concern + sum.missing === 0 ? `All ${sumTotal} met` : `${sum.met} of ${sumTotal} met`) : "Not run yet", done: decs.length > 0 },
+    { name: "Decision", sub: decs[0] ? OUTCOME_LABELS[decs[0].outcome] : "Not decided yet", done: decs.length > 0 },
+  ];
+
   return (
     <>
       <h1>{app.applicantName}</h1>
       <p className="sub">{programName}{app.intake ? ` · ${app.intake}` : ""} · Enter what the documents say, then evaluate. Only the facts you confirm here are used.</p>
       {msg && <div className={`msg ${msg.kind}`}>{msg.text}</div>}
 
-      <div className="split">
-        <div>
-          <Documents applicationId={id} facts={facts} setFacts={setFacts} requirements={requirements} onChanged={load} />
+      <ol className="stepper" aria-label="Progress">
+        {steps.map((s, i) => (
+          <li key={s.name} className={`stp ${i === step ? "current" : s.done ? "done" : "todo"}`}>
+            <button onClick={() => go(i)} aria-current={i === step ? "step" : undefined}>
+              <span className="dot">{i !== step && s.done ? "\u2713" : i + 1}</span>
+              <span className="name">{s.name}</span>
+              <span className="sub">{s.sub}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+
+      {step === 0 && (
+        <>
+          <Documents applicationId={id} facts={facts} setFacts={setFacts} requirements={requirements} onChanged={load} onCount={setDocCount} />
+        </>
+      )}
+      {step === 1 && (
+        <>
           {statementMinWords > 0 && (
             <div className="panel">
               <header><h2>Statement of interest</h2></header>
@@ -248,13 +284,10 @@ function Page_() {
             </div>
           </div>
 
-          <div className="row">
-            <div className="fit"><button className="btn" disabled={busy} onClick={save}>Save facts</button></div>
-            <div className="fit"><button className="btn primary" disabled={busy} onClick={evaluate}>Save and evaluate</button></div>
-          </div>
-        </div>
-
-        <div className="sticky">
+        </>
+      )}
+      {step === 2 && (
+        <>
           <div className="panel">
             <header><h2>What the tool found</h2>{latest && <span className="hint">{new Date(latest.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}, settings v{latest.programVersion}</span>}</header>
             <div className="body">
@@ -305,6 +338,32 @@ function Page_() {
             </div>
           </div>
 
+          {evals.length > 1 && (
+            <div className="panel">
+              <header><h2>Earlier evaluations</h2></header>
+              <div className="body">
+                <ul className="hist">
+                  {evals.slice(1).map((e) => {
+                    const sm = e.result.summary;
+                    const total = sm.met + sm.concern + sm.missing;
+                    const toCheck = sm.concern + sm.missing;
+                    return (
+                      <li key={e.id}>
+                        <div className="hist-top"><time>{new Date(e.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time><span className="hint">settings v{e.programVersion}</span></div>
+                        <div className="eval-line">
+                          <span className={`pill ${toCheck === 0 ? "met" : "concern"}`}>{toCheck === 0 ? `All ${total} met` : `${sm.met} of ${total} met, ${toCheck} to check`}</span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+      {step === 3 && (
+        <>
           <div className="panel">
             <header><h2>Reviewer decision</h2></header>
             <div className="body">
@@ -334,28 +393,20 @@ function Page_() {
             </div>
           </div>
 
-          {evals.length > 1 && (
-            <div className="panel">
-              <header><h2>Earlier evaluations</h2></header>
-              <div className="body">
-                <ul className="hist">
-                  {evals.slice(1).map((e) => {
-                    const sm = e.result.summary;
-                    const total = sm.met + sm.concern + sm.missing;
-                    const toCheck = sm.concern + sm.missing;
-                    return (
-                      <li key={e.id}>
-                        <div className="hist-top"><time>{new Date(e.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time><span className="hint">settings v{e.programVersion}</span></div>
-                        <div className="eval-line">
-                          <span className={`pill ${toCheck === 0 ? "met" : "concern"}`}>{toCheck === 0 ? `All ${total} met` : `${sm.met} of ${total} met, ${toCheck} to check`}</span>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            </div>
+        </>
+      )}
+
+      <div className="stepnav">
+        <div>{step > 0 && <button className="btn" onClick={() => go(step - 1)}>Back</button>}</div>
+        <div className="stepnav-right">
+          {step === 0 && <button className="btn primary" onClick={() => go(1)}>Next: Applicant facts</button>}
+          {step === 1 && (
+            <>
+              <button className="btn" disabled={busy} onClick={save}>Save facts</button>
+              <button className="btn primary" disabled={busy} onClick={evaluate}>Save and evaluate</button>
+            </>
           )}
+          {step === 2 && <button className="btn primary" onClick={() => go(3)}>Next: Decision</button>}
         </div>
       </div>
     </>

@@ -81,12 +81,14 @@ export default function Documents({
   setFacts,
   requirements,
   onChanged,
+  onCount,
 }: {
   applicationId: string;
   facts: Facts;
   setFacts: (f: Facts) => void;
   requirements: Record<DocType, Requirement> | null;
   onChanged: () => void;
+  onCount?: (n: number) => void;
 }) {
   const api = useApi();
   const openFile = useOpenFile();
@@ -106,11 +108,13 @@ export default function Documents({
 
   const load = useCallback(async () => {
     try {
-      setDocs(await api<DocumentRow[]>(`/applications/${applicationId}/documents`));
+      const list = await api<DocumentRow[]>(`/applications/${applicationId}/documents`);
+      setDocs(list);
+      onCount?.(list.length);
     } catch (e) {
       setMsg({ kind: "err", text: e instanceof Error ? e.message : "Could not load documents" });
     }
-  }, [api, applicationId]);
+  }, [api, applicationId, onCount]);
   useEffect(() => {
     load();
   }, [load]);
@@ -233,14 +237,18 @@ export default function Documents({
         {stillNeeded.length > 0 && docs.length > 0 && (
           <p className="still-needed">Still needed: {stillNeeded.map((t) => DOC_LABELS[t]).join(", ")}</p>
         )}
-        <div className="row">
-          <div><label>Document type</label>
-            <select value={type} onChange={(e) => setType(e.target.value as DocType)}>
+        <div className="upload">
+          <div><label htmlFor="doc-type">Document type</label>
+            <select id="doc-type" value={type} onChange={(e) => setType(e.target.value as DocType)}>
               {DOC_TYPES.map((t) => <option key={t} value={t}>{DOC_LABELS[t]}</option>)}
             </select></div>
-          <div><label>File</label>
-            <input key={fileKey} type="file" accept="application/pdf,image/png,image/jpeg,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
-          <div className="fit"><button className="btn primary" disabled={!file || busy === "upload"} onClick={upload}>{busy === "upload" ? "Uploading..." : "Upload"}</button></div>
+          <div className="filepick"><label htmlFor="doc-file">File</label>
+            <div className="filebox">
+              <label htmlFor="doc-file" className="pick">Choose file</label>
+              <span className={file ? "" : "none"} title={file?.name}>{file ? file.name : "No file chosen"}</span>
+            </div>
+            <input id="doc-file" className="sr-only" key={fileKey} type="file" accept="application/pdf,image/png,image/jpeg,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
+          <button className="btn primary" disabled={!file || busy === "upload"} onClick={upload}>{busy === "upload" ? "Uploading..." : "Upload"}</button>
         </div>
         {(unread.length > 0 || unused.length > 0) && (
           <div className="row" style={{ marginTop: 14 }}>
