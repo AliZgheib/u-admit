@@ -49,8 +49,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
           <span className="spacer" />
-          {me && <span className="badge">{me.role}</span>}
-          {organization && <span className="org">{organization.name}</span>}
+          {organization && (
+            <Link href={me?.role === "admin" ? "/team" : "/"} className="org" title={me?.role === "admin" ? "Manage this university and its team" : undefined}>
+              {organization.name}
+              {me && <small>{me.role === "admin" ? "Admin" : "Reviewer"}</small>}
+            </Link>
+          )}
           <UserButton />
         </div>
       </nav>
