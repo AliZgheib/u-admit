@@ -24,7 +24,7 @@ export interface Facts {
   degree?: {
     title: string;
     field: string;
-    programYears: number;
+    programYears?: number; // only when the document states it
     sourceDocId?: string;
   };
   transcript?: {

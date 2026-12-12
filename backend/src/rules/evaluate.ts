@@ -7,6 +7,7 @@ import {
 import type { Course, EnglishResult, Evaluation, Facts, RuleResult, Status } from "./types.js";
 
 const lc = (s: string) => s.toLowerCase();
+const TEST_NAME = { ielts: "IELTS", toefl: "TOEFL", duolingo: "Duolingo" } as const;
 const monthsBetween = (from: Date, to: Date) =>
   (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth()) - (to.getDate() < from.getDate() ? 1 : 0);
 
@@ -45,22 +46,26 @@ function degreeRule(cfg: ProgramConfig, facts: Facts): RuleResult {
   const years = d.programYears;
   const related = cfg.degree.relatedFields.some((f) => lc(d.field).includes(lc(f)));
   if (!related) notes.push(`Field "${d.field}" is not in the list of related fields.`);
-  if (years < cfg.degree.minYears) notes.push(`Counted as ${years} years, below the ${cfg.degree.minYears} required.`);
-  const ok = related && years >= cfg.degree.minYears;
+  if (years === undefined) notes.push("The document does not state the program length. Enter it if you can confirm it.");
+  else if (years < cfg.degree.minYears) notes.push(`Counted as ${years} years, below the ${cfg.degree.minYears} required.`);
+  const ok = related && years !== undefined && years >= cfg.degree.minYears;
   return result({
     id: "degree",
     label: "Degree",
     rule,
-    status: ok ? "met" : "concern",
-    value: `${d.title}, ${d.field}, ${years} years`,
+    // A degree in the right field with no stated length is unknown, not a failure.
+    status: ok ? "met" : related && years === undefined ? "missing" : "concern",
+    value: `${d.title}, ${d.field}, ${years === undefined ? "length not stated" : `${years} years`}`,
     notes,
   });
 }
 
 // ---------- average ----------
 function averageRule(cfg: ProgramConfig, facts: Facts): RuleResult {
-  const rule = `Average of at least ${cfg.average.minPercent}%`;
   const avg = facts.transcript?.average;
+  const rule = avg?.scale === "gpa4"
+    ? `GPA of at least ${cfg.average.minGpa4} out of 4.0 (the program's equivalent of ${cfg.average.minPercent}%)`
+    : `Average of at least ${cfg.average.minPercent}%`;
   if (!avg) return result({ id: "average", label: "Academic average", rule, status: "missing", value: "no average found" });
   if (avg.scale === "percent") {
     return result({
@@ -77,7 +82,6 @@ function averageRule(cfg: ProgramConfig, facts: Facts): RuleResult {
     rule,
     status: avg.value >= cfg.average.minGpa4 ? "met" : "concern",
     value: `GPA ${avg.value} of 4.0`,
-    notes: [`The program treats ${cfg.average.minPercent}% as a GPA of ${cfg.average.minGpa4} on a 4.0 scale. Universities convert differently, so check it.`],
   });
 }
 
@@ -154,7 +158,7 @@ function englishRule(cfg: ProgramConfig, facts: Facts, asOf: Date): RuleResult {
   const rule = enabled
     .map((t) => {
       const s = cfg.english.tests[t];
-      return `${t.toUpperCase()} ${s.minOverall}${s.minBand !== null ? ` (no part below ${s.minBand})` : ""}`;
+      return `${TEST_NAME[t]} ${s.minOverall}`;
     })
     .join(" or ");
   if (!facts.english.length) return result({ id: "english", label: "English proficiency", rule, status: "missing", value: "no test result" });
@@ -163,28 +167,28 @@ function englishRule(cfg: ProgramConfig, facts: Facts, asOf: Date): RuleResult {
   for (const r of facts.english) {
     const s = cfg.english.tests[r.test];
     if (!s.enabled) {
-      notes.push(`${r.test.toUpperCase()} is not an accepted test.`);
+      notes.push(`${TEST_NAME[r.test]} is not an accepted test.`);
       continue;
     }
     const age = monthsBetween(new Date(r.testDate), asOf);
     if (age > cfg.english.maxAgeMonths) {
-      notes.push(`${r.test.toUpperCase()} from ${r.testDate} is older than ${cfg.english.maxAgeMonths} months.`);
+      notes.push(`${TEST_NAME[r.test]} from ${r.testDate} is older than ${cfg.english.maxAgeMonths} months.`);
       continue;
     }
     if (r.overall < s.minOverall) {
-      notes.push(`${r.test.toUpperCase()} overall ${r.overall} is below ${s.minOverall}.`);
+      notes.push(`${TEST_NAME[r.test]} overall ${r.overall} is below ${s.minOverall}.`);
       continue;
     }
     if (s.minBand !== null && r.bands) {
       const bad = Object.entries(r.bands).filter(([, v]) => v < s.minBand!);
       if (bad.length) {
-        notes.push(`${r.test.toUpperCase()} ${bad.map(([k, v]) => `${k} ${v}`).join(", ")} below ${s.minBand}.`);
+        notes.push(`${TEST_NAME[r.test]} ${bad.map(([k, v]) => `${k} ${v}`).join(", ")} below ${s.minBand}.`);
         continue;
       }
     }
     met = met ?? r;
   }
-  const value = facts.english.map((r) => `${r.test.toUpperCase()} ${r.overall}`).join(", ");
+  const value = facts.english.map((r) => `${TEST_NAME[r.test]} ${r.overall}`).join(", ");
   return result({ id: "english", label: "English proficiency", rule, status: met ? "met" : "concern", value, notes });
 }
 
@@ -214,7 +218,7 @@ function statementRule(cfg: ProgramConfig, facts: Facts): RuleResult {
       label: "Statement of interest",
       rule,
       status: cfg.statement.minWords ? "concern" : "met",
-      value: "included, length not entered",
+      value: cfg.statement.minWords ? "included, length not entered" : "included",
       notes: cfg.statement.minWords ? ["Enter the word count to check the minimum."] : [],
     });
   }

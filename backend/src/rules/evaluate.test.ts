@@ -57,6 +57,13 @@ test("average: raising the 4.0 equivalent to 3.5 flags a GPA of 3.37", () => {
   assert.equal(get(e, "average").status, "concern");
 });
 
+test("degree: a related field with no stated length is not assumed to be long enough", () => {
+  const f: Facts = { ...facts, degree: { title: "Bachelor of Science", field: "Computer Science" } };
+  const r = get(evaluate(DEFAULT_CONFIG, f, asOf), "degree");
+  assert.equal(r.status, "missing");
+  assert.match(r.value, /length not stated/);
+});
+
 test("average: a percentage is compared with the percentage minimum", () => {
   const f: Facts = { ...facts, transcript: { ...facts.transcript!, average: { value: 68, scale: "percent" } } };
   assert.equal(get(evaluate(DEFAULT_CONFIG, f, asOf), "average").status, "concern");
