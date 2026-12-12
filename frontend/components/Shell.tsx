@@ -3,15 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
-import { OrganizationSwitcher, UserButton, useOrganization } from "@clerk/nextjs";
+import { UserButton, useOrganization } from "@clerk/nextjs";
 import { ApiError, useApi } from "@/lib/api";
 
 export type Me = { userId: string; orgId: string; role: "admin" | "reviewer" };
 const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext);
 
-// Wraps every signed-in page: navigation, the university switcher, and a check that the account
-// has a role in the university it is working in. Switching university reloads everything below.
+// Wraps every signed-in page: navigation, the university the user works in, and a check that the
+// account has a role there.
 export default function Shell({ children }: { children: React.ReactNode }) {
   const api = useApi();
   const path = usePathname();
@@ -32,7 +32,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const links = [
     { href: "/", label: "Applications" },
     { href: "/analytics", label: "Analytics" },
-    ...(me?.role === "admin" ? [{ href: "/settings", label: "Settings" }] : []),
+    ...(me?.role === "admin" ? [{ href: "/settings", label: "Settings" }, { href: "/team", label: "Team" }] : []),
   ];
 
   return (
@@ -44,17 +44,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <span><span className="name">UAdmit</span><small>University Admission Made Easy</small></span>
           </Link>
           {links.map((l) => (
-            <Link key={l.href} href={l.href} className={`link ${path === l.href ? "on" : ""}`}>
+            <Link key={l.href} href={l.href} className={`link ${path === l.href || (l.href !== "/" && path.startsWith(l.href)) ? "on" : ""}`}>
               {l.label}
             </Link>
           ))}
           <span className="spacer" />
           {me && <span className="badge">{me.role}</span>}
-          <OrganizationSwitcher
-            hidePersonal
-            afterSelectOrganizationUrl="/"
-            appearance={{ elements: { organizationSwitcherTrigger: { color: "#fff", padding: "4px 8px" }, organizationPreviewMainIdentifier: { color: "#fff" }, organizationSwitcherTriggerIcon: { color: "#c9d6ec" } } }}
-          />
+          {organization && <span className="org">{organization.name}</span>}
           <UserButton />
         </div>
       </nav>
