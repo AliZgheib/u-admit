@@ -447,12 +447,12 @@ router.get("/analytics", wrap(async (_req, res) => {
   // Which requirements are most often flagged, across each application's latest evaluation.
   const latestEval = new Map<string, (typeof evals)[number]>();
   for (const e of [...evals].sort((a, b) => +a.createdAt - +b.createdAt)) latestEval.set(e.applicationId, e);
-  const flagged: Record<string, { label: string; concern: number; missing: number }> = {};
+  const flagged: Record<string, { label: string; concern: number; missing: number; unclear: number }> = {};
   for (const e of latestEval.values()) {
     for (const r of e.result.results) {
       if (!r.required || r.status === "met") continue;
-      flagged[r.id] ??= { label: r.label, concern: 0, missing: 0 };
-      flagged[r.id][r.status === "concern" ? "concern" : "missing"]++;
+      flagged[r.id] ??= { label: r.label, concern: 0, missing: 0, unclear: 0 };
+      flagged[r.id][r.status === "concern" ? "concern" : r.status === "unclear" ? "unclear" : "missing"]++;
     }
   }
 
@@ -462,7 +462,7 @@ router.get("/analytics", wrap(async (_req, res) => {
     decisions: { total: latestDecision.size, byOutcome: count([...latestDecision.values()], (d) => d.outcome) },
     mostFlagged: Object.entries(flagged)
       .map(([id, v]) => ({ id, ...v }))
-      .sort((a, b) => b.concern + b.missing - (a.concern + a.missing)),
+      .sort((a, b) => b.concern + b.missing + b.unclear - (a.concern + a.missing + a.unclear)),
     reviewerAgreement: { answers: fb.length, agreed, rate: fb.length ? agreed / fb.length : null },
   });
 }));

@@ -54,8 +54,8 @@ function degreeRule(cfg: ProgramConfig, facts: Facts): RuleResult {
     label: "Degree",
     rule,
     // A degree in the right field with no stated length is unknown, not a failure.
-    status: ok ? "met" : related && years === undefined ? "missing" : "concern",
-    value: `${d.title}, ${d.field}, ${years === undefined ? "length not stated" : `${years} years`}`,
+    status: ok ? "met" : related && years === undefined ? "unclear" : "concern",
+    value: `${lc(d.title).includes(lc(d.field)) ? d.title : `${d.title}, ${d.field}`}, ${years === undefined ? "length not stated" : `${years} years`}`,
     notes,
   });
 }
@@ -217,7 +217,7 @@ function statementRule(cfg: ProgramConfig, facts: Facts): RuleResult {
       id: "statement",
       label: "Statement of interest",
       rule,
-      status: cfg.statement.minWords ? "concern" : "met",
+      status: cfg.statement.minWords ? "unclear" : "met",
       value: cfg.statement.minWords ? "included, length not entered" : "included",
       notes: cfg.statement.minWords ? ["Enter the word count to check the minimum."] : [],
     });
@@ -242,7 +242,7 @@ export function evaluate(cfg: ProgramConfig, facts: Facts, asOf: Date = new Date
     englishRule(cfg, facts, asOf),
     lettersRule(cfg, facts),
   ];
-  const summary: Record<Status, number> = { met: 0, concern: 0, missing: 0 };
+  const summary: Record<Status, number> = { met: 0, concern: 0, missing: 0, unclear: 0 };
   for (const r of results) if (r.required) summary[r.status]++;
   return { summary, results };
 }

@@ -60,8 +60,9 @@ test("average: raising the 4.0 equivalent to 3.5 flags a GPA of 3.37", () => {
 test("degree: a related field with no stated length is not assumed to be long enough", () => {
   const f: Facts = { ...facts, degree: { title: "Bachelor of Science", field: "Computer Science" } };
   const r = get(evaluate(DEFAULT_CONFIG, f, asOf), "degree");
-  assert.equal(r.status, "missing");
+  assert.equal(r.status, "unclear");
   assert.match(r.value, /length not stated/);
+  assert.doesNotMatch(r.value, /Computer Science, Computer Science/);
 });
 
 test("average: a percentage is compared with the percentage minimum", () => {
@@ -148,7 +149,7 @@ test("statement: uploaded without a count is met unless a length is required", (
   const f: Facts = { ...facts, statement: {} };
   assert.equal(get(evaluate(DEFAULT_CONFIG, f, asOf), "statement").status, "met");
   const strict = get(evaluate(withCfg((c) => (c.statement.minWords = 500)), f, asOf), "statement");
-  assert.equal(strict.status, "concern");
+  assert.equal(strict.status, "unclear");
   assert.match(strict.notes.join(" "), /word count/);
 });
 

@@ -38,7 +38,8 @@ export interface Facts {
   letters: object[]; // one entry per uploaded letter. Only the count is used
 }
 
-export type Status = "met" | "concern" | "missing";
+// unclear: something was found but a person has to supply or confirm a missing piece.
+export type Status = "met" | "concern" | "missing" | "unclear";
 
 export interface RuleResult {
   id: string;
