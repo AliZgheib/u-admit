@@ -275,10 +275,13 @@ function Page_() {
                 const checks = latest.result.results.filter((r) => !r.id.startsWith("doc_"));
                 return (
                   <>
-                    <div className="group-title">Documents</div>
+                    <div className="group-title">Documents <span className="legend">Green: received. Grey: not received.</span></div>
                     <div className="docline">
                       {docRows.map((r) => (
-                        <span key={r.id} className={`pill ${r.status}`}>{r.label}{!r.required && " (optional)"}{r.status !== "met" && ": not received"}</span>
+                        <span key={r.id} className={`pill ${r.status}`} title={r.status === "met" ? "Received" : "Not received"}>
+                          {r.label}{!r.required && " (optional)"}
+                          <span className="sr-only">{r.status === "met" ? ", received" : ", not received"}</span>
+                        </span>
                       ))}
                     </div>
                     <div className="group-title">Checks</div>
