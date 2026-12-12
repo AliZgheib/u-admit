@@ -33,8 +33,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     <>
       <nav className="nav">
         <div className="wrap">
-          <Link href="/" className="brand" style={{ textDecoration: "none" }}>
-            UAdmit<small>University Admission Made Easy</small>
+          <Link href="/" className="brand" style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: 10 }}>
+            <img src="/icon.svg" alt="" width={34} height={34} />
+            <span>UAdmit<small>University Admission Made Easy</small></span>
           </Link>
           {links.map((l) => (
             <Link key={l.href} href={l.href} className={`link ${path === l.href ? "on" : ""}`}>
