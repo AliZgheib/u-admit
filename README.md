@@ -102,7 +102,7 @@ Run these in `backend`:
 
 ## Limits
 
-- Only transcripts, English test reports and degree certificates are read. Other documents are stored and counted, not read. Staff type in the statement word count and the average over the last three years.
+- Only transcripts, English test reports and degree certificates are read. Other documents are stored and counted, not read. Staff type in the statement word count and the average over the final years.
 - Reading a document sends the file to the Anthropic API.
 - Files are stored in the database, one file of up to 4 MB per upload (PDF, PNG, JPEG or WEBP).
 - The average is compared as the transcript states it: a percentage, or a GPA out of 4.0 against an equivalent the admin sets. Other scales are not converted.

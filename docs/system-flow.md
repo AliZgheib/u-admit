@@ -143,8 +143,8 @@ sequenceDiagram
 | Document | Values |
 |---|---|
 | Transcript | the overall average and its scale (percent, or GPA out of 4.0); every course attempt with code, title, percent, status (completed, failed, withdrawn, in progress) and term |
-| English test report | the test (IELTS, TOEFL, Duolingo, Pearson), overall score, the four parts when listed (never Duolingo's subscores), test date |
-| Degree certificate | title, field, and only when stated: program length, country, date awarded |
+| English test report | the test (IELTS, TOEFL on the 0 to 120 or the 1 to 6 scale, Duolingo, Pearson), overall score, the four parts when listed (never Duolingo's subscores), test date |
+| Degree certificate | title, field, and only when stated: program length, level (bachelor's, master's, doctorate), country, date awarded |
 | All three | the name the document was issued to |
 
 **From reading to facts.** The reading is saved on the document (`extracted`). The frontend then turns it into facts, remembers which file each part came from (`sourceDocId`), saves the facts and marks the document `confirmed`. `confirmed` means the reading was added to the form, not that someone checked it. Staff check the values on the Applicant facts step.
@@ -193,8 +193,8 @@ The rules engine runs these checks, in this order:
 | Documents, one row per type | a file of each required type was uploaded. An optional type is listed only when present. The English test becomes optional when the applicant is exempt | `documents` |
 | Name on documents | the name on every read file matches the applicant. Shown only when at least one file was read | none |
 | Statement of interest | a statement was uploaded and, when a minimum is set, its word count reaches it | `statement` |
-| Degree | the field contains one of the related fields and the program length reaches the minimum | `degree` |
-| Academic average | the overall average reaches the minimum (as a percentage, or as the GPA equivalent), or the average over the last three years reaches its own minimum | `average` |
+| Degree | the field contains one of the related fields, the program length reaches the minimum, and the level reaches the minimum level when one is set | `degree` |
+| Academic average | the overall average reaches the minimum (as a percentage, or as the GPA equivalent), or the average over the program's final years (`lastYears`) reaches its own minimum | `average` |
 | Subject grades | no more than the allowed number of grades below the threshold, in courses whose code starts with a main-subject prefix. The retake policy picks which attempt counts | `csGrades` |
 | Backlogs | no more than the allowed number of main-subject courses whose last graded attempt is a fail. Skipped when not set | `backlogs` |
 | Core courses | every category found has a grade at or above the minimum, and no more than the allowed number of categories have no course. A category matches the latest course whose title contains one of its keywords | `coreCourses` |

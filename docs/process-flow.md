@@ -112,9 +112,9 @@ The application opens on four steps. Staff can move between them at any time. An
 
 Check every value against the documents, correct it, and fill in what the documents do not state.
 
-- **Degree**: degree, field, program length (only when you can confirm it), country of the institution, date awarded.
-- **Transcript**: the overall average as stated (a percentage, or a GPA out of 4.0), the average over the last three years, and the courses. The last-three-years average is only needed when the overall average is below the minimum and the program accepts that route. Courses can be edited, added, or pasted as `code, title, grade` lines, with `W` for withdrawn. A pasted grade below 60 is marked failed, so check the status against the transcript.
-- **English test results**: test, overall score, the four parts, test date. Leave the parts empty for a test that does not report them.
+- **Degree**: degree, field, program length (only when you can confirm it), level, country of the institution, date awarded.
+- **Transcript**: the overall average as stated (a percentage, or a GPA out of 4.0), the average over the final years, and the courses. The final-years average is shown only for a program that accepts that route, and is only needed when the overall average is below the minimum. Courses can be edited, added, or pasted as `code, title, grade` lines, with `W` for withdrawn. A pasted grade below 60 is marked failed, so check the status against the transcript.
+- **English test results**: test, overall score, the four parts, test date. Leave the parts empty for a test that does not report them. For TOEFL, pick the scale the report uses: 0 to 120 for tests taken before 21 Jan 2026, 1 to 6 from that date.
 - **Statement word count**: shown only when the program sets a minimum.
 
 Choose **Save facts** to keep working, or **Save and evaluate** to run the checks.
@@ -167,7 +167,7 @@ Only an admin can delete an application, whatever its status. Deleting a decided
 | On screen | Meaning | What to do |
 |---|---|---|
 | Appears met | the facts meet the setting | check the value against the document, then answer Yes or No |
-| Needs review | the facts may not meet the setting, or a person has to supply or confirm something: a degree length, the intake, the average over the last three years, a statement word count, a degree's award date, or whether a degree was taught in English | read the notes, fix the facts if needed, then decide |
+| Needs review | the facts may not meet the setting, or a person has to supply or confirm something: a degree length or level, the intake, the average over the final years, a statement word count, a degree's award date, or whether a degree was taught in English | read the notes, fix the facts if needed, then decide |
 | Not found | nothing to check, such as no transcript or no English result | upload the document or enter the facts |
 
 ## Changing what a program asks for
