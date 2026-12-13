@@ -46,6 +46,7 @@ export interface ProgramConfig {
   degree: { minYears: number; relatedFields: string[] };
   average: { minPercent: number; minGpa4: number; lastThreeYearsPercent: number | null }; // null = route not offered
   csGrades: { threshold: number; maxBelow: number; csCodePrefixes: string[]; retakePolicy: "latest" | "best" | "all" };
+  backlogs: { maxAllowed: number | null }; // failed main-subject courses not passed later; null = not checked
   coreCourses: { minPercent: number; maxMissing: number; categories: { id: string; label: string; keywords: string[] }[] };
   english: { maxAgeMonths: number; validAtTermStart: boolean; tests: Record<TestKey, EnglishSetting> };
   letters: { minCount: number };

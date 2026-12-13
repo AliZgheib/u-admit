@@ -193,6 +193,7 @@ function Settings() {
               <div><label>Which attempt counts for a retaken course</label>
                 <select value={c.csGrades.retakePolicy} onChange={(e) => upd({ csGrades: { ...c.csGrades, retakePolicy: e.target.value as ProgramConfig["csGrades"]["retakePolicy"] } })}>
                   <option value="latest">Latest attempt</option><option value="best">Best attempt</option><option value="all">Every attempt</option></select></div>
+              <div><label>Failed courses not passed later, allowed</label><input type="number" min={0} value={c.backlogs.maxAllowed ?? ""} placeholder="not checked" onChange={(e) => upd({ backlogs: { maxAllowed: e.target.value.trim() === "" ? null : num(e.target.value) } })} /></div>
             </div>
             <div className="field" style={{ marginTop: 12 }}><label>Course code prefixes for the main subject (comma separated)</label>
               <input value={c.csGrades.csCodePrefixes.join(", ")} onChange={(e) => upd({ csGrades: { ...c.csGrades, csCodePrefixes: list(e.target.value) } })} />

@@ -119,6 +119,34 @@ test("cs grades: a stricter limit of zero flags it", () => {
   assert.equal(get(e, "cs_grades").status, "concern");
 });
 
+// W1: "applicants with 2 or more backlogs in computer science core courses will not be admitted".
+const withCourses = (...extra: Course[]): Facts => ({ ...facts, transcript: { ...facts.transcript!, courses: [...facts.transcript!.courses, ...extra] } });
+
+test("backlogs: a failed course passed later is not a backlog", () => {
+  const r = get(evaluate(DEFAULT_CONFIG, facts, asOf), "backlogs");
+  assert.equal(r.status, "met");
+  assert.equal(r.value, "0 not passed later");
+});
+
+test("backlogs: two failed courses never passed are over the limit of one", () => {
+  const r = get(evaluate(DEFAULT_CONFIG, withCourses(course("CSCI420", "Networks", 45, "failed"), course("CSCI430", "Compilers", 50, "failed")), asOf), "backlogs");
+  assert.equal(r.status, "concern");
+  assert.deepEqual(r.notes, ["CSCI420 Networks: 45%", "CSCI430 Compilers: 50%"]);
+});
+
+test("backlogs: a withdrawn retake does not clear a fail, a failed course outside the main subject is not counted", () => {
+  const f = withCourses(course("CSCI420", "Networks", 45, "failed"), course("CSCI420", "Networks", null, "withdrawn"), course("HIST101", "World History", 40, "failed"));
+  const r = get(evaluate(DEFAULT_CONFIG, f, asOf), "backlogs");
+  assert.equal(r.status, "met");
+  assert.equal(r.value, "1 not passed later");
+});
+
+test("backlogs: a program saved before this check does not run it", () => {
+  const saved = structuredClone(DEFAULT_CONFIG);
+  Reflect.deleteProperty(saved, "backlogs");
+  assert.equal(evaluate(readConfig(saved), facts, asOf).results.find((r) => r.id === "backlogs"), undefined);
+});
+
 test("core courses: two categories not taken is within the default limit", () => {
   const r = get(evaluate(DEFAULT_CONFIG, facts, asOf), "core_courses");
   assert.equal(r.status, "met");

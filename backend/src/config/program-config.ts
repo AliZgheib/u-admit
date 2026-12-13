@@ -71,6 +71,8 @@ export const programConfigSchema = z.object({
     // Which attempt counts when a course was taken more than once.
     retakePolicy: z.enum(["latest", "best", "all"]),
   }),
+  // A backlog is a failed main-subject course that was not passed later. null = not checked.
+  backlogs: z.object({ maxAllowed: z.number().int().min(0).nullable() }).default({ maxAllowed: null }),
   coreCourses: z.object({
     minPercent: z.number().min(0).max(100),
     // How many categories may have no matching course.
@@ -150,6 +152,7 @@ export const DEFAULT_CONFIG: ProgramConfig = {
     csCodePrefixes: ["CS", "CSCI", "CSIT", "COMP", "SENG", "ECE"], // default
     retakePolicy: "latest", // default
   },
+  backlogs: { maxAllowed: 1 }, // "applicants with 2 or more backlogs in computer science core courses will not be admitted"
   coreCourses: {
     minPercent: 60, // default
     maxMissing: 2, // default

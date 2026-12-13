@@ -135,6 +135,32 @@ function csGradesRule(cfg: ProgramConfig, facts: Facts): RuleResult {
   });
 }
 
+// ---------- backlogs ----------
+// A backlog is a failed course that was not passed later. The page says "computer science core
+// courses" without saying which are core, so every main-subject course counts and the reviewer confirms.
+function backlogsRule(cfg: ProgramConfig, facts: Facts): RuleResult[] {
+  const max = cfg.backlogs.maxAllowed;
+  if (max === null) return [];
+  const rule = `At most ${max} failed main-subject course${max === 1 ? "" : "s"} not passed later`;
+  const courses = facts.transcript?.courses;
+  if (!courses) return [result({ id: "backlogs", label: "Backlogs", rule, status: "missing", value: "no courses found" })];
+  const prefixes = cfg.csGrades.csCodePrefixes.map(lc);
+  // The last graded attempt of each course decides. Withdrawn or in-progress attempts do not clear a fail.
+  const last = new Map<string, Course>();
+  for (const c of courses) {
+    if ((c.status === "completed" || c.status === "failed") && prefixes.some((p) => lc(c.code).startsWith(p))) last.set(c.code, c);
+  }
+  const backlogs = [...last.values()].filter((c) => c.status === "failed");
+  return [result({
+    id: "backlogs",
+    label: "Backlogs",
+    rule,
+    status: backlogs.length <= max ? "met" : "concern",
+    value: `${backlogs.length} not passed later`,
+    notes: backlogs.map((c) => `${c.code} ${c.title}${c.percent === null ? "" : `: ${c.percent}%`}`),
+  })];
+}
+
 // ---------- core courses ----------
 function coreCoursesRule(cfg: ProgramConfig, facts: Facts): RuleResult {
   const c = cfg.coreCourses;
@@ -275,6 +301,7 @@ export function evaluate(cfg: ProgramConfig, facts: Facts, asOf: Date = new Date
     degreeRule(cfg, facts),
     averageRule(cfg, facts),
     csGradesRule(cfg, facts),
+    ...backlogsRule(cfg, facts),
     coreCoursesRule(cfg, facts),
     englishRule(cfg, facts, asOf),
     lettersRule(cfg, facts),
