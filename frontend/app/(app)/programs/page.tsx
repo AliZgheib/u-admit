@@ -101,7 +101,7 @@ function Programs() {
           </div>
         )}
         <h1>Programs</h1>
-        <p className="sub">The programs at this university and what each one asks for. Pick one to {isAdmin ? "edit" : "view"}.</p>
+        <p className="sub">What each program asks of applicants. Open a program to see its settings.</p>
         {msg && <div className={`msg ${msg.kind}`}>{msg.text}</div>}
         {isAdmin && (
           <div className="panel">

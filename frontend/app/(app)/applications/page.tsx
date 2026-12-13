@@ -88,7 +88,7 @@ function Dashboard() {
     <>
       {confirmDialog}
       <h1>Applications</h1>
-      <p className="sub">Add the applicant&apos;s documents, review what the tool found, and record your decision. The tool never decides.</p>
+      <p className="sub">Upload an applicant's documents, check what the tool found, and record your decision. The decision is always yours.</p>
       {error && <div className="msg err">{error}</div>}
 
       <div className="panel">
