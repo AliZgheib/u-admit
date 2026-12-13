@@ -61,11 +61,17 @@ function namesRule(facts: Facts): RuleResult[] {
 }
 
 // ---------- degree ----------
+const LEVEL_RANK = { bachelor: 1, master: 2, doctorate: 3 } as const;
+const LEVEL_NAME = { bachelor: "bachelor's", master: "master's", doctorate: "doctorate" } as const;
+
 function degreeRule(cfg: ProgramConfig, facts: Facts): RuleResult {
   // No accepted fields listed means any field is fine. A minimum length of 0 means no length is required.
+  // No minimum level means any level is fine.
   const anyField = cfg.degree.relatedFields.length === 0;
   const needsYears = cfg.degree.minYears > 0;
-  const rule = `${needsYears ? `${cfg.degree.minYears}-year degree` : "Degree"}${anyField ? "" : " in a related field"}`;
+  const minLevel = cfg.degree.minLevel;
+  const noun = `${needsYears ? `${cfg.degree.minYears}-year ` : ""}${minLevel ? `${LEVEL_NAME[minLevel]} ` : ""}degree`;
+  const rule = `${noun[0].toUpperCase()}${noun.slice(1)}${anyField ? "" : " in a related field"}`;
   const d = facts.degree;
   if (!d) return result({ id: "degree", label: "Degree", rule, status: "missing", value: "no degree information" });
   const notes: string[] = [];
@@ -76,14 +82,19 @@ function degreeRule(cfg: ProgramConfig, facts: Facts): RuleResult {
     if (years === undefined) notes.push("The document does not state the program length. Enter it if you can confirm it.");
     else if (years < cfg.degree.minYears) notes.push(`Counted as ${years} years, below the ${cfg.degree.minYears} required.`);
   }
+  const levelKnown = !minLevel || d.level !== undefined;
+  const levelOk = !minLevel || (d.level !== undefined && LEVEL_RANK[d.level] >= LEVEL_RANK[minLevel]);
+  if (!levelKnown) notes.push("The degree level is not entered. Enter it if the degree name shows it.");
+  else if (!levelOk) notes.push(`A ${LEVEL_NAME[d.level!]} degree; the program asks for a ${LEVEL_NAME[minLevel!]}.`);
   const lengthOk = !needsYears || (years !== undefined && years >= cfg.degree.minYears);
-  const ok = related && lengthOk;
+  const ok = related && lengthOk && levelOk;
+  // Something the documents do not state (length, level) is unknown, not a failure, unless something stated falls short.
+  const short = !related || (needsYears && years !== undefined && years < cfg.degree.minYears) || (levelKnown && !levelOk);
   return result({
     id: "degree",
     label: "Degree",
     rule,
-    // A degree in the right field with no stated length is unknown, not a failure.
-    status: ok ? "met" : related && needsYears && years === undefined ? "unclear" : "concern",
+    status: ok ? "met" : short ? "concern" : "unclear",
     value: `${lc(d.title).includes(lc(d.field)) ? d.title : `${d.title}, ${d.field}`}, ${years === undefined ? "length not stated" : `${years} years`}`,
     notes,
   });

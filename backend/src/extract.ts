@@ -37,6 +37,7 @@ const degreeSchema = z.object({
   title: z.string(),
   field: z.string(),
   programYears: z.number().nullable(),
+  level: z.enum(["bachelor", "master", "doctorate"]).nullable(),
   country: z.string().nullable(),
   awardedOn: z.string().nullable(),
   holderName: z.string().nullable(),
@@ -73,6 +74,7 @@ A DELF or DALF diploma gives one level, so use it as overall (DELF B2 = 4, DALF 
 testDate is the test date as YYYY-MM-DD, or null if it is not shown.${NAME_LINE}`,
   degree_certificate: `This is a degree certificate or diploma. title is the degree name as written. field is the subject or major as written (an empty string if none is shown).
 programYears is the length of the program only if the document states it, otherwise null.
+level is bachelor, master or doctorate only when the degree name says which (for example Bachelor of Science, BSc, Master of Science, MSc, MBA, Doctor of Philosophy, PhD), otherwise null.
 country is the country of the institution that awarded the degree, only if the document states it, otherwise null.
 awardedOn is the date the degree was awarded or conferred as YYYY-MM-DD, only if the full date is shown, otherwise null.${NAME_LINE}`,
 };

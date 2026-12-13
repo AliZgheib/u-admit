@@ -168,6 +168,13 @@ function Program() {
           <input type="number" value={c.degree.minYears} onChange={(e) => upd({ degree: { ...c.degree, minYears: num(e.target.value) } })} />
           <p className="hint">0 for no minimum.</p>
         </div>
+        <div className="field" style={{ maxWidth: 280 }}>
+          <label>Minimum degree level</label>
+          <select value={c.degree.minLevel ?? ""} onChange={(e) => upd({ degree: { ...c.degree, minLevel: (e.target.value || null) as "bachelor" | "master" | null } })}>
+            <option value="">Any level</option><option value="bachelor">Bachelor&apos;s</option><option value="master">Master&apos;s</option>
+          </select>
+          <p className="hint">A degree below this level needs review, for example a bachelor&apos;s for a PhD.</p>
+        </div>
         <div className="field">
           <label>Accepted fields of study (comma separated)</label>
           <ListField rows={2} value={c.degree.relatedFields} onChange={(v) => upd({ degree: { ...c.degree, relatedFields: v } })} />

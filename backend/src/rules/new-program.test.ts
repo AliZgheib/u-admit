@@ -59,7 +59,7 @@ test("new program: missing documents are still reported", () => {
 
 test("new program: a field and a length that are set up are checked", () => {
   const c = structuredClone(asking("degree_certificate"));
-  c.degree = { minYears: 4, relatedFields: ["history"] };
+  c.degree = { minYears: 4, relatedFields: ["history"], minLevel: null };
   const degree = rows(programConfigSchema.parse(c), facts).find((r) => r.id === "degree");
   assert.equal(degree?.status, "concern");
   assert.equal(degree?.rule, "4-year degree in a related field");

@@ -55,7 +55,7 @@ export interface EnglishSetting {
 export interface ProgramConfig {
   programName: string;
   documents: Record<DocType, Requirement>;
-  degree: { minYears: number; relatedFields: string[] };
+  degree: { minYears: number; relatedFields: string[]; minLevel: "bachelor" | "master" | null }; // minLevel null = any level
   // lastYearsPercent: null = second route not offered. lastYears: how many final years it covers.
   average: { minPercent: number; minGpa4: number; lastYearsPercent: number | null; lastYears: number };
   mainSubject: { lowGradeBelow: number; maxLowGrades: number; codePrefixes: string[]; retakePolicy: "latest" | "best" | "all" };
@@ -91,7 +91,7 @@ export interface EnglishResult {
 
 export interface Facts {
   documents: DocType[]; // filled in by the server from the uploads
-  degree?: { title: string; field: string; programYears?: number; country?: string; awardedOn?: string; sourceDocId?: string };
+  degree?: { title: string; field: string; programYears?: number; level?: "bachelor" | "master" | "doctorate"; country?: string; awardedOn?: string; sourceDocId?: string };
   transcript?: { average?: { value: number; scale: "percent" | "gpa4" }; lastYearsAverage?: number; courses: Course[]; sourceDocId?: string };
   english: EnglishResult[];
   statement?: { wordCount?: number };

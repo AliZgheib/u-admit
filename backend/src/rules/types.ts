@@ -25,6 +25,7 @@ export interface Facts {
     title: string;
     field: string;
     programYears?: number; // only when the document states it
+    level?: "bachelor" | "master" | "doctorate"; // only when the degree's name states it
     country?: string; // of the institution that awarded it
     awardedOn?: string; // YYYY-MM-DD
     sourceDocId?: string;

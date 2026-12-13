@@ -254,6 +254,10 @@ function Page_() {
               <div><label>Degree</label><input value={facts.degree?.title ?? ""} onChange={(e) => set({ degree: { field: "", ...facts.degree, title: e.target.value } })} placeholder="Bachelor of Science" /></div>
               <div><label>Field</label><input value={facts.degree?.field ?? ""} onChange={(e) => set({ degree: { title: "", ...facts.degree, field: e.target.value } })} placeholder="Computer Science" /></div>
               <div><label>Program years</label><input type="number" value={facts.degree?.programYears ?? ""} onChange={(e) => set({ degree: { title: "", field: "", ...facts.degree, programYears: num(e.target.value) } })} /></div>
+              <div><label>Level</label>
+                <select value={facts.degree?.level ?? ""} onChange={(e) => set({ degree: { title: "", field: "", ...facts.degree, level: (e.target.value || undefined) as "bachelor" | "master" | "doctorate" | undefined } })}>
+                  <option value="">Not stated</option><option value="bachelor">Bachelor&apos;s</option><option value="master">Master&apos;s</option><option value="doctorate">Doctorate</option>
+                </select></div>
               <div><label>Country of the institution</label><input value={facts.degree?.country ?? ""} onChange={(e) => set({ degree: { title: "", field: "", ...facts.degree, country: e.target.value || undefined } })} placeholder="Canada" /></div>
               <div><label>Date awarded</label><input type="date" value={facts.degree?.awardedOn ?? ""} onChange={(e) => set({ degree: { title: "", field: "", ...facts.degree, awardedOn: e.target.value || undefined } })} /></div>
             </div>

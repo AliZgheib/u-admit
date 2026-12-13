@@ -74,6 +74,8 @@ export const programConfigSchema = z.object({
     // 0 = no minimum length.
     minYears: z.number().int().min(0).max(8),
     relatedFields: z.array(z.string().min(1)),
+    // The lowest degree level accepted, such as a master's for a PhD. null = any level, as before this setting.
+    minLevel: z.enum(["bachelor", "master"]).nullable().default(null),
   }),
   average: z.object({
     minPercent: z.number().min(0).max(100),
@@ -216,6 +218,7 @@ export const DEFAULT_CONFIG: ProgramConfig = {
       "data science",
       "mathematics",
     ],
+    minLevel: null,
   },
   // "a minimum major average of 70% or an average of 77% or better in the last 3 years of study".
   // minGpa4 is a default to confirm with a reviewer.
@@ -302,7 +305,7 @@ export const NEW_PROGRAM_CONFIG: ProgramConfig = {
     resume: "off",
     identity: "off",
   },
-  degree: { minYears: 0, relatedFields: [] },
+  degree: { minYears: 0, relatedFields: [], minLevel: null },
   average: { minPercent: 0, minGpa4: 0, lastYearsPercent: null, lastYears: 3 },
   mainSubject: { lowGradeBelow: 0, maxLowGrades: 0, codePrefixes: [], retakePolicy: "latest" },
   failedCourses: { maxAllowed: null },
