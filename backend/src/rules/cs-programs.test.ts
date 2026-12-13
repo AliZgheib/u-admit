@@ -5,10 +5,11 @@ import { evaluate } from "./evaluate.js";
 import type { Course, EnglishResult, Facts } from "./types.js";
 
 // The two other graduate programs of the School of Computer Science at the University of Windsor, set up
-// from the starting settings an admin gets for a new program. Each value names the page it comes from
-// (docs/programs.md lists them): W2 the admission rules for all graduate programs, W4 the MSc page, W5 the
-// PhD page, W6 the Graduate Calendar (Winter 2027). A value no page states is marked "assumption".
-// These are the values to enter on the Programs page, and the tests show the settings can express them.
+// from the starting settings an admin gets for a new program. The Graduate Calendar, Winter 2027 (W6) is the
+// reference. Where it is silent, the program's own page (W4 the MSc, W5 the PhD) and the admission page for
+// all graduate programs (W2) fill the gap. docs/programs.md lists the sources. A value no source states is
+// marked "assumption". These are the values to enter on the Programs page, and the tests show the settings
+// can express them.
 
 const program = (name: string, set: (c: ProgramConfig) => void): ProgramConfig => {
   const c = structuredClone(NEW_PROGRAM_CONFIG);
@@ -17,22 +18,26 @@ const program = (name: string, set: (c: ProgramConfig) => void): ProgramConfig =
   return programConfigSchema.parse(c);
 };
 
-// What W2 says for every graduate program: the test rules and the exemption by country.
+// The English rules for every Computer Science graduate program, and W2's rules for test age and exemption.
 const graduateLanguageRules = (c: ProgramConfig) => {
   c.languageTests.maxAgeMonths = 24; // W2: "valid for 2 years from the date the test was taken"
   c.languageTests.validAtTermStart = true; // W2: "valid at the beginning of the term"
   c.languageTests.exemption = structuredClone(DEFAULT_CONFIG.languageTests.exemption); // W2's list, as entered for MAC
-  // W4 and W5 give the same three tests. W2 also accepts Duolingo, but no page gives a minimum for these programs.
-  c.languageTests.tests.ielts = { enabled: true, minOverall: 6.5, minBand: 6, maxAtMin: 1 }; // "no more than one band score of 6.0"
-  c.languageTests.tests.toefl = { enabled: true, minOverall: 92, minBand: 23, maxAtMin: null }; // "IBT-92 (a minimum of 23 in each band)"
-  c.languageTests.tests.pearson = { enabled: true, minOverall: 65, minBand: null, maxAtMin: null }; // "Minimum Pearson: 65"
+  // W6: "IELTS overall score of 6.5 ..., with no more than one band scores of 6.0, and no band score below 6.0"
+  c.languageTests.tests.ielts = { enabled: true, minOverall: 6.5, minBand: 6, maxAtMin: 1 };
+  // W6: "(or TOEFL of 4.5 or equivalent)", the 1 to 6 scale. Tests taken before 21 Jan 2026 keep the old
+  // minimums (ETS), which W4 and W5 give: "IBT-92 (a minimum of 23 in each band)".
+  c.languageTests.tests.toefl_2026 = { enabled: true, minOverall: 4.5, minBand: null, maxAtMin: null };
+  c.languageTests.tests.toefl = { enabled: true, minOverall: 92, minBand: 23, maxAtMin: null };
+  c.languageTests.tests.pearson = { enabled: true, minOverall: 65, minBand: null, maxAtMin: null }; // W4, W5: "Minimum Pearson: 65"
+  // W2 also accepts Duolingo, but no source gives a minimum for these programs, so it stays off.
 };
 
 const MSC_CS: ProgramConfig = program("Master of Science in Computer Science (MSc)", (c) => {
-  c.documents.transcript = "required"; // W2: transcripts "of all postsecondary schools attended"
+  c.documents.transcript = "required"; // W6: "transcripts of all undergraduate and graduate work"
   c.documents.degree_certificate = "required"; // assumption, as for MAC: the degree is checked from it
   c.documents.statement = "required"; // W4: "MSc Study Plan/Research Statement Form"
-  c.documents.english_test = "required"; // W4, unless exempt under W2
+  c.documents.english_test = "required"; // W6, unless exempt under W2
   c.documents.reference_letter = "required"; // W4: "Two academic referee assessments."
   c.documents.resume = "required"; // W4: "Resume or Curriculum Vitae."
   c.degree = { minYears: 4, relatedFields: ["computer science"], minLevel: null }; // W6: "minimum 4-year BSc (Honours) degree Computer science or equivalent"
@@ -56,16 +61,18 @@ const MSC_CS: ProgramConfig = program("Master of Science in Computer Science (MS
 });
 
 const PHD_CS: ProgramConfig = program("PhD in Computer Science", (c) => {
-  c.documents.transcript = "required"; // W2
+  c.documents.transcript = "required"; // W6
   c.documents.degree_certificate = "required"; // assumption: the master's degree is checked from it
   c.documents.statement = "required"; // W5: "PhD Research Statement Form"
-  c.documents.english_test = "required"; // W5, unless exempt under W2
+  c.documents.english_test = "required"; // W6, unless exempt under W2
   c.documents.reference_letter = "required"; // W5: "Three academic referee assessments."
   c.documents.resume = "required"; // W5: "Resume or Curriculum Vitae which includes a list of publications"
-  // W6: "a master's degree in computer science or a closely related field". Other fields are "at the discretion
-  // of the Admissions Committee", which the reviewer sees as a flag. A master's has no stated length.
-  c.degree = { minYears: 0, relatedFields: ["computer science"], minLevel: null };
-  // W2: "Ph.D. programs: minimum 77%". W6 pairs 77% with B+; 3.3 for a B+ is an assumption to confirm.
+  // W6: "applicants must have completed a master's degree in computer science or a closely related field".
+  // The PhD rules allow "in exceptional cases, a four-year Bachelor's degree", and other fields are "at the
+  // discretion of the Admissions Committee": both show as a flag for the reviewer. A master's has no stated length.
+  c.degree = { minYears: 0, relatedFields: ["computer science"], minLevel: "master" };
+  // W6 (PhD rules): "with a minimum average of 77% (or equivalent)"; W2 agrees. W6 pairs 77% with B+; 3.3 for
+  // a B+ is an assumption to confirm.
   c.average = { minPercent: 77, minGpa4: 3.3, lastYearsPercent: null, lastYears: 3 };
   graduateLanguageRules(c);
   c.letters.minCount = 3; // W5
@@ -102,7 +109,7 @@ const mscApplicant: Facts = {
 // An applicant who meets every published PhD requirement.
 const phdApplicant: Facts = {
   ...mscApplicant,
-  degree: { title: "Master of Science", field: "Computer Science", country: "India", awardedOn: "2026-05-01" },
+  degree: { title: "Master of Science", field: "Computer Science", level: "master", country: "India", awardedOn: "2026-05-01" },
   transcript: { average: { value: 82, scale: "percent" }, courses: [] },
   letters: [{}, {}, {}],
 };
@@ -159,7 +166,7 @@ test("MSc: a recent Canadian degree replaces the English test, as W2 says for ev
 test("PhD: an applicant who meets every published requirement gets no flag", () => {
   const results = evaluateWith(PHD_CS, phdApplicant);
   assert.deepEqual(results.filter((r) => r.status !== "met").map((r) => r.id), []);
-  assert.equal(row(PHD_CS, phdApplicant, "degree")?.rule, "Degree in a related field");
+  assert.equal(row(PHD_CS, phdApplicant, "degree")?.rule, "Master's degree in a related field");
 });
 
 test("PhD: three letters are needed", () => {
@@ -184,9 +191,17 @@ test("both: two IELTS parts at 6.0 are flagged", () => {
   }
 });
 
-// Known limit: the settings have no degree level, so a bachelor's passes the PhD degree check. W6 asks for a
-// master's ("or, in exceptional cases, a four-year Bachelor's degree"). Change this test when a level is added.
-test("known limit: the PhD degree check cannot tell a bachelor's from a master's", () => {
-  const f = { ...phdApplicant, degree: { ...mscApplicant.degree! } };
-  assert.equal(row(PHD_CS, f, "degree")?.status, "met");
+test("both: a 2026 TOEFL of 4.5 on the 1 to 6 scale is met, 4.0 is flagged", () => {
+  const toefl = (overall: number): EnglishResult => ({ test: "toefl_2026", overall, testDate: "2026-03-10" });
+  for (const [c, f] of [[MSC_CS, mscApplicant], [PHD_CS, phdApplicant]] as const) {
+    assert.equal(row(c, { ...f, english: [toefl(4.5)] }, "english")?.status, "met", c.programName);
+    assert.equal(row(c, { ...f, english: [toefl(4)] }, "english")?.status, "concern", c.programName);
+  }
+});
+
+test("PhD: a bachelor's is flagged for review, since the calendar allows one only in exceptional cases", () => {
+  const f = { ...phdApplicant, degree: { ...mscApplicant.degree!, level: "bachelor" as const } };
+  const degree = row(PHD_CS, f, "degree");
+  assert.equal(degree?.status, "concern");
+  assert.deepEqual(degree?.notes, ["A bachelor's degree; the program asks for a master's."]);
 });
