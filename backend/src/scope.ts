@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { readConfig } from "./config/program-config.js";
 import { getDb } from "./db/client.js";
 import { applications, documents, evaluations, programs } from "./db/schema.js";
 
@@ -6,13 +7,17 @@ import { applications, documents, evaluations, programs } from "./db/schema.js";
 // A record that belongs to another organization comes back as undefined, exactly like one that
 // does not exist, so a route cannot tell the two apart and cannot leak the other's data.
 
+// Settings saved before a newer setting existed come back with that setting's default.
+const withConfig = <T extends { config: unknown }>(row: T) => ({ ...row, config: readConfig(row.config) });
+
 export async function orgPrograms(orgId: string) {
-  return getDb().select().from(programs).where(eq(programs.orgId, orgId)).orderBy(programs.createdAt);
+  const rows = await getDb().select().from(programs).where(eq(programs.orgId, orgId)).orderBy(programs.createdAt);
+  return rows.map(withConfig);
 }
 
 export async function programInOrg(id: string, orgId: string) {
   const [row] = await getDb().select().from(programs).where(and(eq(programs.id, id), eq(programs.orgId, orgId)));
-  return row;
+  return row && withConfig(row);
 }
 
 export async function orgApplications(orgId: string) {

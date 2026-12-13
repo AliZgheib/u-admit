@@ -30,6 +30,7 @@ export interface EnglishSetting {
   enabled: boolean;
   minOverall: number;
   minBand: number | null;
+  maxAtMin: number | null; // how many parts may sit exactly at minBand; null = no limit
 }
 
 export interface ProgramConfig {

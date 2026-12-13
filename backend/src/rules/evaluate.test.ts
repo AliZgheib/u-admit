@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_CONFIG, programConfigSchema, type ProgramConfig } from "../config/program-config.js";
+import { DEFAULT_CONFIG, programConfigSchema, readConfig, type ProgramConfig } from "../config/program-config.js";
 import { evaluate } from "./evaluate.js";
 import type { Course, Facts } from "./types.js";
 
@@ -126,6 +126,33 @@ test("english: with Duolingo switched off and a strict IELTS, it is flagged", ()
     asOf,
   );
   assert.equal(get(e, "english").status, "concern");
+});
+
+// W1 and W3: IELTS 6.5 "and no more than one band score of 6.0".
+const ielts = (bands: [number, number, number, number], overall: number): Facts => ({
+  ...facts,
+  english: [{ test: "ielts", overall, bands: { listening: bands[0], reading: bands[1], writing: bands[2], speaking: bands[3] }, testDate: "2026-05-06" }],
+});
+
+test("english: two IELTS parts at 6.0 fail even with a 7.0 overall", () => {
+  const r = get(evaluate(DEFAULT_CONFIG, ielts([6.0, 6.0, 7.5, 7.5], 7.0), asOf), "english");
+  assert.equal(r.status, "concern");
+  assert.match(r.notes.join(" "), /2 parts at 6 \(listening, reading\); at most 1 allowed/);
+});
+
+test("english: one IELTS part at 6.0 passes", () => {
+  assert.equal(get(evaluate(DEFAULT_CONFIG, ielts([6.0, 6.5, 7.0, 7.0], 6.5), asOf), "english").status, "met");
+});
+
+test("english: with no limit on parts at the minimum, two at 6.0 pass", () => {
+  const e = evaluate(withCfg((c) => (c.english.tests.ielts.maxAtMin = null)), ielts([6.0, 6.0, 7.5, 7.5], 7.0), asOf);
+  assert.equal(get(e, "english").status, "met");
+});
+
+test("settings: a program saved before a setting existed gets the default, which changes nothing", () => {
+  const saved = structuredClone(DEFAULT_CONFIG);
+  Reflect.deleteProperty(saved.english.tests.ielts, "maxAtMin");
+  assert.equal(readConfig(saved).english.tests.ielts.maxAtMin, null);
 });
 
 test("english: results older than the allowed age are not accepted", () => {

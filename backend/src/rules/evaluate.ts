@@ -193,9 +193,16 @@ function englishRule(cfg: ProgramConfig, facts: Facts, asOf: Date): RuleResult {
       continue;
     }
     if (s.minBand !== null && r.bands) {
-      const bad = Object.entries(r.bands).filter(([, v]) => v < s.minBand!);
+      const parts = Object.entries(r.bands);
+      const bad = parts.filter(([, v]) => v < s.minBand!);
       if (bad.length) {
         notes.push(`${TEST_NAME[r.test]} ${bad.map(([k, v]) => `${k} ${v}`).join(", ")} below ${s.minBand}.`);
+        continue;
+      }
+      // Some programs allow only a few parts at the lowest score, such as one IELTS band at 6.0.
+      const atMin = parts.filter(([, v]) => v === s.minBand);
+      if (s.maxAtMin !== null && atMin.length > s.maxAtMin) {
+        notes.push(`${TEST_NAME[r.test]} has ${atMin.length} parts at ${s.minBand} (${atMin.map(([k]) => k).join(", ")}); at most ${s.maxAtMin} allowed.`);
         continue;
       }
     }

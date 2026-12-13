@@ -34,6 +34,8 @@ const englishTest = z.object({
   minOverall: z.number().min(0),
   // Lowest allowed score on any single part (listening, reading, writing, speaking). null = no limit.
   minBand: z.number().min(0).nullable(),
+  // How many parts may sit exactly at that lowest score. null = no limit.
+  maxAtMin: z.number().int().min(0).max(4).nullable().default(null),
 });
 
 export const programConfigSchema = z.object({
@@ -96,6 +98,10 @@ export const programConfigSchema = z.object({
 });
 
 export type ProgramConfig = z.infer<typeof programConfigSchema>;
+
+// A program saved before a setting existed gets that setting's default here. Each new setting's
+// default keeps the old behaviour, so a saved program only changes when an admin changes it.
+export const readConfig = (raw: unknown): ProgramConfig => programConfigSchema.parse(raw);
 
 // Defaults for the Master of Applied Computing at the University of Windsor, from the public
 // admission page where it states a figure. Every value here is editable by an admin.
@@ -160,9 +166,9 @@ export const DEFAULT_CONFIG: ProgramConfig = {
   english: {
     maxAgeMonths: 24,
     tests: {
-      ielts: { enabled: true, minOverall: 6.5, minBand: 6.0 },
-      toefl: { enabled: true, minOverall: 92, minBand: null },
-      duolingo: { enabled: true, minOverall: 120, minBand: null },
+      ielts: { enabled: true, minOverall: 6.5, minBand: 6.0, maxAtMin: 1 }, // "no more than one band score of 6.0"
+      toefl: { enabled: true, minOverall: 92, minBand: null, maxAtMin: null },
+      duolingo: { enabled: true, minOverall: 120, minBand: null, maxAtMin: null },
     },
   },
   letters: { minCount: 2 },
