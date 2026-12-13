@@ -10,6 +10,7 @@ A prototype that pre-screens a university application against the program's publ
 
 - [System flow](docs/system-flow.md): the parts, how each request is kept to one university, how a document is read, how an evaluation runs, the data model and the API.
 - [Process flow](docs/process-flow.md): who does what, from setting up a university to recording a decision.
+- [Programs](docs/programs.md): each Computer Science program's published admission requirements, where they come from, and the setting that checks each one.
 
 ## Layout
 
