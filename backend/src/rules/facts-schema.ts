@@ -45,7 +45,7 @@ export const factsSchema: z.ZodType<Facts> = z.object({
       average: z
         .object({ value: z.number().min(0).max(100), scale: z.enum(["percent", "gpa4"]) })
         .optional(),
-      lastThreeYearsAverage: z.number().min(0).max(100).optional(),
+      lastYearsAverage: z.number().min(0).max(100).optional(),
       courses: z.array(course),
       sourceDocId: z.string().uuid().optional(),
     })

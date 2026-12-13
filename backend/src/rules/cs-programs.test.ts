@@ -36,7 +36,7 @@ const MSC_CS: ProgramConfig = program("Master of Science in Computer Science (MS
   c.documents.reference_letter = "required"; // W4: "Two academic referee assessments."
   c.documents.resume = "required"; // W4: "Resume or Curriculum Vitae."
   c.degree = { minYears: 4, relatedFields: ["computer science"] }; // W6: "minimum 4-year BSc (Honours) degree Computer science or equivalent"
-  c.average = { minPercent: 70, minGpa4: 3.0, lastThreeYearsPercent: null }; // W6: "overall average of at least 70%". GPA: assumption, as for MAC
+  c.average = { minPercent: 70, minGpa4: 3.0, lastYearsPercent: null, lastYears: 3 }; // W6: "overall average of at least 70%". GPA: assumption, as for MAC
   // W6: the core courses "include Design and Analysis of Algorithms , Operating Systems, Database Systems,
   // Principles of Programming Languages, and Discrete Mathematics". An applicant lacking one "may be admitted
   // with course conditions", so any missing subject is flagged for the reviewer, not counted as a fail.
@@ -66,7 +66,7 @@ const PHD_CS: ProgramConfig = program("PhD in Computer Science", (c) => {
   // of the Admissions Committee", which the reviewer sees as a flag. A master's has no stated length.
   c.degree = { minYears: 0, relatedFields: ["computer science"] };
   // W2: "Ph.D. programs: minimum 77%". W6 pairs 77% with B+; 3.3 for a B+ is an assumption to confirm.
-  c.average = { minPercent: 77, minGpa4: 3.3, lastThreeYearsPercent: null };
+  c.average = { minPercent: 77, minGpa4: 3.3, lastYearsPercent: null, lastYears: 3 };
   graduateLanguageRules(c);
   c.letters.minCount = 3; // W5
 });

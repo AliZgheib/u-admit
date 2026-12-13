@@ -54,7 +54,7 @@ test("average: a GPA of 3.37 meets the default 4.0 equivalent of 3.0", () => {
 });
 
 test("average: raising the 4.0 equivalent to 3.5 flags a GPA of 3.37", () => {
-  const e = evaluate(withCfg((c) => { c.average.minGpa4 = 3.5; c.average.lastThreeYearsPercent = null; }), facts, asOf);
+  const e = evaluate(withCfg((c) => { c.average.minGpa4 = 3.5; c.average.lastYearsPercent = null; }), facts, asOf);
   assert.equal(get(e, "average").status, "concern");
 });
 
@@ -68,34 +68,50 @@ test("degree: a related field with no stated length is not assumed to be long en
 
 test("average: a percentage is compared with the percentage minimum", () => {
   const f: Facts = { ...facts, transcript: { ...facts.transcript!, average: { value: 68, scale: "percent" } } };
-  assert.equal(get(evaluate(withCfg((c) => (c.average.lastThreeYearsPercent = null)), f, asOf), "average").status, "concern");
+  assert.equal(get(evaluate(withCfg((c) => (c.average.lastYearsPercent = null)), f, asOf), "average").status, "concern");
   assert.equal(get(evaluate(withCfg((c) => (c.average.minPercent = 65)), f, asOf), "average").status, "met");
 });
 
-// W1 and W3: "a minimum major average of 70% or an average of 77% or better in the last 3 years".
-const averages = (overall: number, last3?: number): Facts => ({
+// The second route: "a minimum major average of 70% or an average of 77% or better in the last N years".
+const averages = (overall: number, lastN?: number): Facts => ({
   ...facts,
-  transcript: { ...facts.transcript!, average: { value: overall, scale: "percent" }, lastThreeYearsAverage: last3 },
+  transcript: { ...facts.transcript!, average: { value: overall, scale: "percent" }, lastYearsAverage: lastN },
 });
 
-test("average: 72% overall is met without the last three years", () => {
+test("average: 72% overall is met without the final years", () => {
   assert.equal(get(evaluate(DEFAULT_CONFIG, averages(72), asOf), "average").status, "met");
 });
 
-test("average: 68% overall with 79% over the last three years is met through the second route", () => {
+test("average: 68% overall with 79% over the final years is met through the second route", () => {
   const r = get(evaluate(DEFAULT_CONFIG, averages(68, 79), asOf), "average");
   assert.equal(r.status, "met");
-  assert.match(r.notes.join(" "), /last three years \(at least 77%\)/);
+  assert.match(r.notes.join(" "), /the last \d years \(at least 77%\)/);
 });
 
-test("average: 68% overall with the last three years not entered needs review", () => {
+test("average: 68% overall with the final years not entered needs review", () => {
   const r = get(evaluate(DEFAULT_CONFIG, averages(68), asOf), "average");
   assert.equal(r.status, "unclear");
-  assert.match(r.notes.join(" "), /Enter the average over the last three years/);
+  assert.match(r.notes.join(" "), /Enter the average over the last \d years/);
 });
 
-test("average: 68% overall and 75% over the last three years is below both routes", () => {
+test("average: 68% overall and 75% over the final years is below both routes", () => {
   assert.equal(get(evaluate(DEFAULT_CONFIG, averages(68, 75), asOf), "average").status, "concern");
+});
+
+test("average: the second route covers the number of final years the program sets", () => {
+  const twoYears = withCfg((c) => (c.average.lastYears = 2));
+  const r = get(evaluate(twoYears, averages(68, 79), asOf), "average");
+  assert.equal(r.rule, "Average of at least 70%, or at least 77% over the last 2 years");
+  assert.equal(r.value, "68%; 79% over the last 2 years");
+  assert.match(get(evaluate(withCfg((c) => (c.average.lastYears = 1)), averages(68), asOf), "average").notes.join(" "), /over the last year to check/);
+});
+
+test("average: a program saved with the old three-year setting keeps three years", () => {
+  const saved = JSON.parse(JSON.stringify(DEFAULT_CONFIG)) as Record<string, any>;
+  saved.average = { minPercent: 70, minGpa4: 3, lastThreeYearsPercent: 77 };
+  const read = readConfig(saved);
+  assert.deepEqual(read.average, { minPercent: 70, minGpa4: 3, lastYearsPercent: 77, lastYears: 3 });
+  assert.match(get(evaluate(read, averages(68, 79), asOf), "average").rule, /77% over the last 3 years$/);
 });
 
 test("average: no average entered is missing", () => {

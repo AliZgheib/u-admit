@@ -32,7 +32,8 @@ export interface Facts {
   transcript?: {
     // The overall average as the transcript states it: a percentage, or a GPA out of 4.0.
     average?: { value: number; scale: "percent" | "gpa4" };
-    lastThreeYearsAverage?: number; // percent, entered by staff when the overall average falls short
+    // Percent over the program's final years of study (its lastYears setting), entered by staff when the overall average falls short.
+    lastYearsAverage?: number;
     courses: Course[];
     sourceDocId?: string;
   };

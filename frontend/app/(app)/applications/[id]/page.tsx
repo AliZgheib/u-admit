@@ -56,6 +56,8 @@ function Page_() {
   const [decs, setDecs] = useState<DecisionRow[]>([]);
   const [programName, setProgramName] = useState("");
   const [statementMinWords, setStatementMinWords] = useState(0);
+  // The final years the program's second average route covers; null when it has no such route.
+  const [lastYears, setLastYears] = useState<number | null>(null);
   // The tests this program asks for: those of each language whose document is not "Not asked for".
   const [intakeTerm, setIntakeTerm] = useState("");
   const [intakeYear, setIntakeYear] = useState("");
@@ -84,7 +86,7 @@ function Page_() {
 
   const load = useCallback(async () => {
     try {
-      const d = await api<{ application: ApplicationRow; program: { id: string; name: string; documents: Record<DocType, Requirement>; statementMinWords: number } | null; evaluations: EvaluationRow[]; decisions: DecisionRow[] }>(`/applications/${id}`);
+      const d = await api<{ application: ApplicationRow; program: { id: string; name: string; documents: Record<DocType, Requirement>; statementMinWords: number; lastYears: number | null } | null; evaluations: EvaluationRow[]; decisions: DecisionRow[] }>(`/applications/${id}`);
       setApp(d.application);
       const split = splitIntake(d.application.intake);
       setIntakeTerm(split.term);
@@ -94,6 +96,7 @@ function Page_() {
       setDecs(d.decisions);
       setProgramName(d.program?.name ?? "");
       setStatementMinWords(d.program?.statementMinWords ?? 0);
+      setLastYears(d.program?.lastYears ?? null);
       if (d.program) {
         setTestOptions(testsFor(d.program.documents));
         setNotAsked((Object.keys(d.program.documents) as DocType[]).filter((t) => d.program!.documents[t] === "off"));
@@ -268,10 +271,12 @@ function Page_() {
                 <div><label>Reported as</label>
                   <select value={tr.average?.scale ?? "percent"} onChange={(e) => set({ transcript: { ...tr, average: tr.average ? { ...tr.average, scale: e.target.value as "percent" | "gpa4" } : undefined } })}>
                     <option value="percent">Percentage</option><option value="gpa4">GPA out of 4.0</option></select></div>
-                <div><label>Average over the last three years (%)</label>
-                  <input type="number" step="0.01" value={tr.lastThreeYearsAverage ?? ""} onChange={(e) => set({ transcript: { ...tr, lastThreeYearsAverage: num(e.target.value) } })} /></div>
+                {lastYears !== null && (
+                <div><label>Average over the last {lastYears === 1 ? "year" : `${lastYears} years`} (%)</label>
+                  <input type="number" step="0.01" value={tr.lastYearsAverage ?? ""} onChange={(e) => set({ transcript: { ...tr, lastYearsAverage: num(e.target.value) } })} /></div>
+                )}
               </div>
-              <p className="hint">Only needed when the overall average is below the minimum and the program accepts a last-three-years average.</p>
+              {lastYears !== null && <p className="hint">Only needed when the overall average is below the minimum. This program also accepts a strong average over the final years.</p>}
               <div className="courses-line">
                 <span className="hint">
                   {tr.courses.length === 0

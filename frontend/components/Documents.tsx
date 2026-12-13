@@ -57,7 +57,7 @@ function applyReading(type: DocType, x: unknown, facts: Facts, docId: string): F
       transcript: {
         average: t.average ?? undefined,
         // Typed in by staff, not read from the file, so a new reading keeps it.
-        lastThreeYearsAverage: facts.transcript?.lastThreeYearsAverage,
+        lastYearsAverage: facts.transcript?.lastYearsAverage,
         courses: t.courses.map((c) => ({ code: c.code, title: c.title, percent: c.percent, status: c.status, ...(c.term ? { term: c.term } : {}) })),
         sourceDocId: docId,
       },

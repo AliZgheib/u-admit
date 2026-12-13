@@ -188,11 +188,15 @@ function Program() {
             <input type="number" step="0.1" value={c.average.minGpa4} onChange={(e) => upd({ average: { ...c.average, minGpa4: num(e.target.value) } })} />
           </div>
           <div>
-            <label>Or, over the last three years (%)</label>
-            <input type="number" value={c.average.lastThreeYearsPercent ?? ""} placeholder="not offered" onChange={(e) => upd({ average: { ...c.average, lastThreeYearsPercent: e.target.value.trim() === "" ? null : num(e.target.value) } })} />
+            <label>Or, over the final years (%)</label>
+            <input type="number" value={c.average.lastYearsPercent ?? ""} placeholder="not offered" onChange={(e) => upd({ average: { ...c.average, lastYearsPercent: e.target.value.trim() === "" ? null : num(e.target.value) } })} />
+          </div>
+          <div>
+            <label>Final years counted</label>
+            <input type="number" min={1} max={4} value={c.average.lastYears} onChange={(e) => upd({ average: { ...c.average, lastYears: num(e.target.value) } })} />
           </div>
         </div>
-        <p className="hint">The transcript&apos;s own scale decides which minimum is used. The last-three-years average is a second way to pass when the overall average is too low. Set both minimums to 0 to skip this check.</p>
+        <p className="hint">The transcript&apos;s own scale decides which minimum is used. The average over the final years is a second way to pass when the overall average is too low. Leave it empty if the program does not offer it. Set both minimums to 0 to skip this check.</p>
 
         <h3 className="sub-h">Main subject courses</h3>
         <div className="field">

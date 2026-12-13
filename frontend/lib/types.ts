@@ -55,7 +55,8 @@ export interface ProgramConfig {
   programName: string;
   documents: Record<DocType, Requirement>;
   degree: { minYears: number; relatedFields: string[] };
-  average: { minPercent: number; minGpa4: number; lastThreeYearsPercent: number | null }; // null = route not offered
+  // lastYearsPercent: null = second route not offered. lastYears: how many final years it covers.
+  average: { minPercent: number; minGpa4: number; lastYearsPercent: number | null; lastYears: number };
   mainSubject: { lowGradeBelow: number; maxLowGrades: number; codePrefixes: string[]; retakePolicy: "latest" | "best" | "all" };
   failedCourses: { maxAllowed: number | null }; // failed main-subject courses not passed later; null = not checked
   requiredSubjects: { minPercent: number; maxMissing: number; subjects: { id: string; label: string; keywords: string[] }[] };
@@ -90,7 +91,7 @@ export interface EnglishResult {
 export interface Facts {
   documents: DocType[]; // filled in by the server from the uploads
   degree?: { title: string; field: string; programYears?: number; country?: string; awardedOn?: string; sourceDocId?: string };
-  transcript?: { average?: { value: number; scale: "percent" | "gpa4" }; lastThreeYearsAverage?: number; courses: Course[]; sourceDocId?: string };
+  transcript?: { average?: { value: number; scale: "percent" | "gpa4" }; lastYearsAverage?: number; courses: Course[]; sourceDocId?: string };
   english: EnglishResult[];
   statement?: { wordCount?: number };
   letters: object[];

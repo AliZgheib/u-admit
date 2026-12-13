@@ -77,8 +77,10 @@ export const programConfigSchema = z.object({
     // Used when the transcript reports a GPA out of 4.0 instead of a percentage: the lowest GPA
     // that counts as meeting the minimum average. Universities convert differently, so an admin sets it.
     minGpa4: z.number().min(0).max(4),
-    // A second route: at least this average (%) over the last three years. null = not offered.
-    lastThreeYearsPercent: z.number().min(0).max(100).nullable().default(null),
+    // A second route: at least this average (%) over the final years of study. null = not offered.
+    lastYearsPercent: z.number().min(0).max(100).nullable().default(null),
+    // How many final years that route covers. 3 for a program saved before this setting, as it was then.
+    lastYears: z.number().int().min(1).max(4).default(3),
   }),
   // Courses in the main subject: those whose code starts with one of the prefixes.
   mainSubject: z.object({
@@ -177,6 +179,7 @@ function renamedSettings(raw: unknown): unknown {
   };
   rename("mainSubject", [["threshold", "lowGradeBelow"], ["maxBelow", "maxLowGrades"], ["csCodePrefixes", "codePrefixes"]]);
   rename("requiredSubjects", [["categories", "subjects"]]);
+  rename("average", [["lastThreeYearsPercent", "lastYearsPercent"]]);
   return out;
 }
 
@@ -211,7 +214,7 @@ export const DEFAULT_CONFIG: ProgramConfig = {
   },
   // "a minimum major average of 70% or an average of 77% or better in the last 3 years of study".
   // minGpa4 is a default to confirm with a reviewer.
-  average: { minPercent: 70, minGpa4: 3.0, lastThreeYearsPercent: 77 },
+  average: { minPercent: 70, minGpa4: 3.0, lastYearsPercent: 77, lastYears: 3 },
   mainSubject: {
     lowGradeBelow: 70,
     maxLowGrades: 4, // "fewer than 5"
@@ -294,7 +297,7 @@ export const NEW_PROGRAM_CONFIG: ProgramConfig = {
     identity: "off",
   },
   degree: { minYears: 0, relatedFields: [] },
-  average: { minPercent: 0, minGpa4: 0, lastThreeYearsPercent: null },
+  average: { minPercent: 0, minGpa4: 0, lastYearsPercent: null, lastYears: 3 },
   mainSubject: { lowGradeBelow: 0, maxLowGrades: 0, codePrefixes: [], retakePolicy: "latest" },
   failedCourses: { maxAllowed: null },
   requiredSubjects: { minPercent: 0, maxMissing: 0, subjects: [] },
