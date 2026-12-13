@@ -3,14 +3,20 @@
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Documents from "@/components/Documents";
+import IntakeFields from "@/components/IntakeFields";
 import { json, useApi } from "@/lib/api";
+import { joinIntake, splitIntake } from "@/lib/intake";
 import {
   counts,
   summaryText,
   OUTCOMES,
   OUTCOME_LABELS,
-  TEST_KEYS,
+  CEFR_LEVELS,
+  TEST_INFO,
   TEST_LABELS,
+  testsFor,
+  type DocType,
+  type Requirement,
   type ApplicationRow,
   type Course,
   type DecisionRow,
@@ -50,6 +56,13 @@ function Page_() {
   const [decs, setDecs] = useState<DecisionRow[]>([]);
   const [programName, setProgramName] = useState("");
   const [statementMinWords, setStatementMinWords] = useState(0);
+  // The tests this program asks for: those of each language whose document is not "Not asked for".
+  const [intakeTerm, setIntakeTerm] = useState("");
+  const [intakeYear, setIntakeYear] = useState("");
+  const [notAsked, setNotAsked] = useState<DocType[]>([]);
+  // A section of facts follows its document's setting: shown when the document is required or optional.
+  const asked = (t: DocType) => !notAsked.includes(t);
+  const [testOptions, setTestOptions] = useState<TestKey[]>(["ielts", "toefl", "duolingo", "pearson"]);
   const [step, setStep] = useState(0);
   const [docCount, setDocCount] = useState<number | null>(null);
   const stepStarted = useRef(false);
@@ -71,13 +84,20 @@ function Page_() {
 
   const load = useCallback(async () => {
     try {
-      const d = await api<{ application: ApplicationRow; program: { id: string; name: string; statementMinWords: number } | null; evaluations: EvaluationRow[]; decisions: DecisionRow[] }>(`/applications/${id}`);
+      const d = await api<{ application: ApplicationRow; program: { id: string; name: string; documents: Record<DocType, Requirement>; statementMinWords: number } | null; evaluations: EvaluationRow[]; decisions: DecisionRow[] }>(`/applications/${id}`);
       setApp(d.application);
+      const split = splitIntake(d.application.intake);
+      setIntakeTerm(split.term);
+      setIntakeYear(split.year);
       setFacts(d.application.facts);
       setEvals(d.evaluations);
       setDecs(d.decisions);
       setProgramName(d.program?.name ?? "");
       setStatementMinWords(d.program?.statementMinWords ?? 0);
+      if (d.program) {
+        setTestOptions(testsFor(d.program.documents));
+        setNotAsked((Object.keys(d.program.documents) as DocType[]).filter((t) => d.program!.documents[t] === "off"));
+      }
       if (!stepStarted.current) {
         stepStarted.current = true;
         setStep(d.evaluations.length > 0 ? 2 : 0);
@@ -146,9 +166,28 @@ function Page_() {
       await load();
     }, "Decision recorded.");
 
+  async function saveIntake() {
+    const intake = joinIntake(intakeTerm, intakeYear);
+    if (intake.error) {
+      setMsg({ kind: "err", text: intake.error });
+      return;
+    }
+    await run(async () => {
+      const row = await api<ApplicationRow>(`/applications/${id}/intake`, json("PUT", { intake: intake.value }));
+      setApp((a) => (a ? { ...a, intake: row.intake } : a));
+    }, latest ? "Intake saved. Save and evaluate again to use it." : "Intake saved.");
+  }
+
   const setEnglish = (i: number, patch: Partial<EnglishResult>) => set({ english: facts.english.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
   const setBand = (i: number, k: "listening" | "reading" | "writing" | "speaking", v: string) =>
     setEnglish(i, { bands: { listening: 0, reading: 0, writing: 0, speaking: 0, ...facts.english[i].bands, [k]: num(v) ?? 0 } });
+  // A level on the European scale (A1 to C2), stored as its position. 0 = not entered.
+  const levelSelect = (v: number, onPick: (n: number) => void) => (
+    <select value={v || 0} onChange={(e) => onPick(Number(e.target.value))}>
+      <option value={0}>-</option>
+      {CEFR_LEVELS.map((name, i) => <option key={name} value={i + 1}>{name}</option>)}
+    </select>
+  );
   const setCourse = (i: number, patch: Partial<Course>) => set({ transcript: { ...tr, courses: tr.courses.map((c, j) => (j === i ? { ...c, ...patch } : c)) } });
 
   const sum = latest ? counts(latest.result.summary) : null;
@@ -180,12 +219,21 @@ function Page_() {
 
       {step === 0 && (
         <>
-          <Documents applicationId={id} facts={facts} setFacts={setFacts} onChanged={load} onCount={setDocCount} />
+          <Documents applicationId={id} facts={facts} setFacts={setFacts} onChanged={load} onCount={setDocCount} hidden={notAsked} />
         </>
       )}
       {step === 1 && (
         <>
-          {statementMinWords > 0 && (
+          <div className="panel">
+            <header><h2>Intake</h2></header>
+            <div className="body row">
+              <IntakeFields term={intakeTerm} year={intakeYear} onChange={(t, y) => { setIntakeTerm(t); setIntakeYear(y); }} />
+              <div className="fit"><button className="btn small" disabled={busy || app.status === "decided"} onClick={saveIntake}>Save intake</button></div>
+            </div>
+            <p className="hint" style={{ padding: "0 18px 14px", margin: 0 }}>{app.intake ? "The intake sets the date a test result must still be valid on." : "No intake is saved for this application yet. Choose one and save it: the date a test result must still be valid on depends on it."}</p>
+          </div>
+
+          {statementMinWords > 0 && asked("statement") && (
             <div className="panel">
               <header><h2>Statement of interest</h2></header>
               <div className="body">
@@ -196,6 +244,7 @@ function Page_() {
             </div>
           )}
 
+          {asked("degree_certificate") && (
           <div className="panel">
             <header><h2>Degree</h2></header>
             <div className="body row">
@@ -206,7 +255,9 @@ function Page_() {
               <div><label>Date awarded</label><input type="date" value={facts.degree?.awardedOn ?? ""} onChange={(e) => set({ degree: { title: "", field: "", ...facts.degree, awardedOn: e.target.value || undefined } })} /></div>
             </div>
           </div>
+          )}
 
+          {asked("transcript") && (
           <div className="panel">
             <header><h2>Transcript</h2></header>
             <div className="body">
@@ -231,6 +282,7 @@ function Page_() {
               </div>
             </div>
           </div>
+          )}
 
           {coursesOpen && (
             <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setCoursesOpen(false); }}>
@@ -269,26 +321,42 @@ function Page_() {
             </div>
           )}
 
+          {testOptions.length > 0 && (
           <div className="panel">
-            <header><h2>English test results</h2>
-              <button className="btn small" onClick={() => set({ english: [...facts.english, { test: "ielts", overall: 0, testDate: "" }] })}>Add result</button></header>
+            <header><h2>{testOptions.some((k) => TEST_INFO[k].language === "english") && testOptions.some((k) => TEST_INFO[k].language === "french") ? "English and French" : testOptions.some((k) => TEST_INFO[k].language === "french") ? "French" : "English"} test results</h2>
+              <button className="btn small" onClick={() => set({ english: [...facts.english, { test: testOptions[0] ?? "ielts", overall: 0, testDate: "" }] })}>Add result</button></header>
             <div className="body">
               {facts.english.length === 0 && <p className="hint">No result entered.</p>}
               {facts.english.map((r, i) => (
                 <div className="row" key={i} style={{ marginBottom: 10 }}>
-                  <div><label>Test</label><select value={r.test} onChange={(e) => setEnglish(i, { test: e.target.value as TestKey })}>{TEST_KEYS.map((k) => <option key={k} value={k}>{TEST_LABELS[k]}</option>)}</select></div>
-                  <div><label>Overall</label><input type="number" step="0.5" value={r.overall || ""} onChange={(e) => setEnglish(i, { overall: num(e.target.value) ?? 0 })} /></div>
-                  {(["listening", "reading", "writing", "speaking"] as const).map((k) => (
-                    <div key={k}><label>{k}</label><input type="number" step="0.5" value={r.bands?.[k] ?? ""} onChange={(e) => setBand(i, k, e.target.value)} /></div>
-                  ))}
-                  <div><label>Test date</label><input type="date" value={r.testDate} onChange={(e) => setEnglish(i, { testDate: e.target.value })} /></div>
+                  <div><label>Test</label><select value={r.test} onChange={(e) => setEnglish(i, { test: e.target.value as TestKey })}>{[...new Set([...testOptions, r.test])].map((k) => <option key={k} value={k}>{TEST_LABELS[k]}</option>)}</select></div>
+                  {TEST_INFO[r.test].cefr ? (
+                    <>
+                      <div><label>Overall level</label>{levelSelect(r.overall, (n) => setEnglish(i, { overall: n }))}</div>
+                      {(["listening", "reading", "writing", "speaking"] as const).map((k) => (
+                        <div key={k}><label>{k}</label>{levelSelect(r.bands?.[k] ?? 0, (n) => setBand(i, k, String(n)))}</div>
+                      ))}
+                    </>
+                  ) : (
+                    <>
+                      <div><label>Overall</label><input type="number" step="0.5" value={r.overall || ""} onChange={(e) => setEnglish(i, { overall: num(e.target.value) ?? 0 })} /></div>
+                      {(["listening", "reading", "writing", "speaking"] as const).map((k) => (
+                        <div key={k}><label>{k}</label><input type="number" step="0.5" value={r.bands?.[k] ?? ""} onChange={(e) => setBand(i, k, e.target.value)} /></div>
+                      ))}
+                    </>
+                  )}
+                  <div><label>{TEST_INFO[r.test].neverExpires ? "Test date (optional)" : "Test date"}</label><input type="date" value={r.testDate} onChange={(e) => setEnglish(i, { testDate: e.target.value })} /></div>
                   <div className="fit"><button className="btn small" onClick={() => set({ english: facts.english.filter((_, j) => j !== i) })}>Remove</button></div>
                 </div>
               ))}
               <p className="hint">Leave the four parts empty for a test that does not report them.</p>
             </div>
           </div>
+          )}
 
+          {!(statementMinWords > 0 && asked("statement")) && !asked("degree_certificate") && !asked("transcript") && testOptions.length === 0 && (
+            <p className="hint">This program does not ask for any facts to be entered.</p>
+          )}
         </>
       )}
       {step === 2 && (

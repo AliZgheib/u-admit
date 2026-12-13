@@ -20,8 +20,8 @@ const transcriptSchema = z.object({
   holderName: z.string().nullable(),
 });
 
-const englishSchema = z.object({
-  test: z.enum(["ielts", "toefl", "duolingo", "pearson"]),
+const languageSchema = <T extends [string, ...string[]]>(tests: T) => z.object({
+  test: z.enum(tests),
   overall: z.number(),
   listening: z.number().nullable(),
   reading: z.number().nullable(),
@@ -30,6 +30,8 @@ const englishSchema = z.object({
   testDate: z.string().nullable(),
   holderName: z.string().nullable(),
 });
+const englishSchema = languageSchema(["ielts", "toefl", "duolingo", "pearson"]);
+const frenchSchema = languageSchema(["tef", "tcf", "delf"]);
 
 const degreeSchema = z.object({
   title: z.string(),
@@ -43,6 +45,7 @@ const degreeSchema = z.object({
 export const EXTRACTABLE: Partial<Record<DocType, z.ZodType>> = {
   transcript: transcriptSchema,
   english_test: englishSchema,
+  french_test: frenchSchema,
   degree_certificate: degreeSchema,
 };
 
@@ -61,6 +64,11 @@ const TASKS: Partial<Record<DocType, string>> = {
   english_test: `This is an English test report. test is ielts, toefl, duolingo or pearson (Pearson PTE Academic). overall is the overall score.
 listening, reading, writing and speaking are the four part scores when the report lists them, otherwise null.
 A Duolingo report gives Literacy, Comprehension, Conversation and Production subscores. Those are different measures, not these four parts, so for Duolingo use null for all four.
+testDate is the test date as YYYY-MM-DD, or null if it is not shown.${NAME_LINE}`,
+  french_test: `This is a French test report or diploma. test is tef (TEF Canada), tcf (TCF Canada) or delf (a DELF or DALF diploma).
+A French report states levels on the European scale (A1 to C2). Give every score as a number for the level: A1 = 1, A2 = 2, B1 = 3, B2 = 4, C1 = 5, C2 = 6.
+For tef and tcf, overall is the overall level and listening, reading, writing and speaking are the levels for those four parts, otherwise null.
+A DELF or DALF diploma gives one level, so use it as overall (DELF B2 = 4, DALF C1 = 5) and null for the four parts.
 testDate is the test date as YYYY-MM-DD, or null if it is not shown.${NAME_LINE}`,
   degree_certificate: `This is a degree certificate or diploma. title is the degree name as written. field is the subject or major as written (an empty string if none is shown).
 programYears is the length of the program only if the document states it, otherwise null.

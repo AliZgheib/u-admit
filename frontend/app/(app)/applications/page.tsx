@@ -1,29 +1,17 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useConfirm } from "@/components/Confirm";
+import IntakeFields from "@/components/IntakeFields";
+import RowMenu from "@/components/RowMenu";
 import { useMe } from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
+import { defaultIntake, joinIntake } from "@/lib/intake";
 import { counts, needsReview, summaryText, type ApplicationListItem, type ApplicationRow, type ProgramRow, type Summary } from "@/lib/types";
 
 const pct = (n: number, s: Summary) => (n / Math.max(1, Object.values(counts(s)).reduce((a, b) => a + b, 0))) * 100;
 const STATUS_LABEL = { draft: "Draft", in_review: "In review", decided: "Decided" } as const;
-
-// The current term and the eight after it. Winter starts in January, Summer in May, Fall in September.
-function upcomingIntakes(now = new Date()): string[] {
-  const terms = ["Winter", "Summer", "Fall"];
-  let i = now.getMonth() < 4 ? 0 : now.getMonth() < 8 ? 1 : 2;
-  let year = now.getFullYear();
-  const out: string[] = [];
-  while (out.length < 9) {
-    out.push(`${terms[i]} ${year}`);
-    i = (i + 1) % 3;
-    if (i === 0) year++;
-  }
-  return out;
-}
 
 function Dashboard() {
   const api = useApi();
@@ -35,7 +23,8 @@ function Dashboard() {
   const [programs, setPrograms] = useState<ProgramRow[]>([]);
   const [programId, setProgramId] = useState("");
   const [name, setName] = useState("");
-  const [intake, setIntake] = useState("");
+  const [term, setTerm] = useState(() => defaultIntake().term);
+  const [year, setYear] = useState(() => defaultIntake().year);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -80,8 +69,13 @@ function Dashboard() {
   async function create(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
+    const intake = joinIntake(term, year);
+    if (intake.error) {
+      setError(intake.error);
+      return;
+    }
     try {
-      const row = await api<ApplicationRow>("/applications", json("POST", { applicantName: name.trim(), intake: intake.trim() || undefined, programId }));
+      const row = await api<ApplicationRow>("/applications", json("POST", { applicantName: name.trim(), intake: intake.value, programId }));
       router.push(`/applications/${row.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create");
@@ -94,7 +88,7 @@ function Dashboard() {
     <>
       {confirmDialog}
       <h1>Applications</h1>
-      <p className="sub">Add the applicant&apos;s documents, review what the tool found, and record your decision. The tool never decides.</p>
+      <p className="sub">Upload an applicant's documents, check what the tool found, and record your decision. The decision is always yours.</p>
       {error && <div className="msg err">{error}</div>}
 
       <div className="panel">
@@ -106,11 +100,7 @@ function Dashboard() {
               {programs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select></div>
           <div><label>Applicant name</label><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" required /></div>
-          <div><label>Intake</label>
-            <select value={intake} onChange={(e) => setIntake(e.target.value)}>
-              <option value="">Not set</option>
-              {upcomingIntakes().map((t) => <option key={t} value={t}>{t}</option>)}
-            </select></div>
+          <IntakeFields term={term} year={year} onChange={(t, y) => { setTerm(t); setYear(y); }} />
           <div className="fit"><button className="btn primary" type="submit" disabled={programs.length === 0}>Create</button></div>
         </form>
       </div>
@@ -132,11 +122,11 @@ function Dashboard() {
           <div className="empty">No applications with this status.</div>
         ) : (
           <table>
-            <thead><tr><th>Applicant</th><th>Program</th><th>Intake</th><th>Status</th><th>Last evaluation</th><th>Updated</th><th></th></tr></thead>
+            <thead><tr><th>Applicant</th><th>Program</th><th>Intake</th><th>Status</th><th>Last evaluation</th><th>Updated</th>{isAdmin && <th />}</tr></thead>
             <tbody>
               {shown.map((a) => (
-                <tr key={a.id}>
-                  <td><b>{a.applicantName}</b></td>
+                <tr key={a.id} className="clickable" onClick={() => router.push(`/applications/${a.id}`)}>
+                  <td><button className="name-btn" onClick={(e) => { e.stopPropagation(); router.push(`/applications/${a.id}`); }}>{a.applicantName}</button></td>
                   <td>{a.programName}</td>
                   <td>{a.intake ?? ""}</td>
                   <td><span className={`pill ${a.status}`}>{STATUS_LABEL[a.status]}</span></td>
@@ -155,10 +145,16 @@ function Dashboard() {
                     )}
                   </td>
                   <td>{new Date(a.updatedAt).toLocaleDateString()}</td>
-                  <td style={{ whiteSpace: "nowrap" }}>
-                    <Link className="btn" href={`/applications/${a.id}`}>Open</Link>
-                    {isAdmin && <button className="btn danger" style={{ marginLeft: 8 }} onClick={() => remove(a)}>Delete</button>}
-                  </td>
+                  {isAdmin && (
+                    <td style={{ textAlign: "right" }} onClick={(e) => e.stopPropagation()}>
+                      <RowMenu
+                        label={`Actions for ${a.applicantName}`}
+                        items={[
+                          { label: "Delete", danger: true, onSelect: () => remove(a) },
+                        ]}
+                      />
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

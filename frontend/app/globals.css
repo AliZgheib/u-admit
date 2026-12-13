@@ -334,3 +334,33 @@ a.stat:hover { background: #f3f5f8; text-decoration: none; }
 .spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #c9d6ec; border-top-color: var(--blue); animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; border-top-color: #c9d6ec; } }
+
+/* Programs page: each document with its settings under it */
+.doc-setting { border-top: 1px solid var(--line-soft); padding: 14px 0; }
+.doc-setting:first-of-type { border-top: 0; padding-top: 0; }
+.doc-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.doc-head label { margin: 0; font-size: 15px; font-weight: 600; color: var(--ink); }
+.doc-head select { width: auto; min-width: 170px; }
+.doc-details { margin-top: 12px; padding: 14px 16px; background: #f7f9fc; border: 1px solid var(--line-soft); border-radius: var(--radius); overflow-x: auto; }
+.sub-h { font-size: 14px; font-weight: 650; margin: 18px 0 8px; }
+.sub-h:first-child { margin-top: 0; }
+
+/* Row actions menu */
+.menu-btn { padding: 2px 10px; font-size: 18px; line-height: 1.2; letter-spacing: 1px; }
+.menu-backdrop { position: fixed; inset: 0; z-index: 59; }
+.menu { position: fixed; z-index: 60; min-width: 170px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(15, 28, 48, 0.2); padding: 4px; }
+.menu button { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 4px; padding: 8px 12px; font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; }
+.menu button:hover, .menu button:focus-visible { background: #f0f3f8; outline: none; }
+.menu button.danger { color: var(--bad); }
+.menu button:disabled { color: var(--muted); cursor: default; }
+.link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--blue); cursor: pointer; text-align: left; }
+.link-btn:hover { text-decoration: underline; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover td { background: #f6f8fb; }
+/* A name that opens its row. Dark text that turns blue when the row is hovered or the name is focused. A button, not a link. */
+.name-btn { background: none; border: 0; padding: 0; font: inherit; font-weight: 550; color: var(--ink); cursor: pointer; text-align: left; }
+tr.clickable:hover .name-btn, .name-btn:focus-visible { color: var(--blue); }
+.name-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 2px; }
+/* The intake term and year only need a little room. */
+.row > .intake-term { flex: 0 0 120px; min-width: 0; }
+.row > .intake-year { flex: 0 0 90px; min-width: 0; }

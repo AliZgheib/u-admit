@@ -10,8 +10,8 @@ function Team() {
     <>
       <h1>Team</h1>
       <p className="sub">
-        {isAdmin ? "Invite staff by email and change who is an admin. " : "The people at this university and their roles. Only an admin can invite people or change roles. "}
-        An Admin manages programs, the team and deleting applications. A Member works on applications and records decisions.
+        {isAdmin ? "Invite staff and choose who is an admin. " : "The people on your team and their roles. "}
+        Admins manage programs, people and deleting applications. Members work on applications and record decisions.
       </p>
       <OrganizationProfile
         routing="path"

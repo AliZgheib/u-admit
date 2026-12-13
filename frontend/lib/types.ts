@@ -5,10 +5,10 @@ export const DOC_TYPES = [
   "degree_certificate",
   "transcript",
   "english_test",
+  "french_test",
   "reference_letter",
   "resume",
   "identity",
-  "recognition_letter",
 ] as const;
 export type DocType = (typeof DOC_TYPES)[number];
 
@@ -17,21 +17,32 @@ export const DOC_LABELS: Record<DocType, string> = {
   degree_certificate: "Degree certificate",
   statement: "Statement of interest",
   english_test: "English test result",
+  french_test: "French test result",
   reference_letter: "Reference letters",
   resume: "Resume",
   identity: "Identity document",
-  recognition_letter: "Degree recognition letter",
 };
 
 export type Requirement = "required" | "optional" | "off";
-export const TEST_KEYS = ["ielts", "toefl", "duolingo", "pearson"] as const;
-export type TestKey = (typeof TEST_KEYS)[number];
-export const TEST_LABELS: Record<TestKey, string> = {
-  ielts: "IELTS",
-  toefl: "TOEFL iBT",
-  duolingo: "Duolingo",
-  pearson: "Pearson (PTE Academic)",
-};
+// Mirrors TEST_INFO in backend/src/config/program-config.ts. A CEFR test reports a level (A1 to C2),
+// which is stored as its position, A1 = 1 up to C2 = 6.
+export type Language = "english" | "french";
+export const TEST_INFO = {
+  ielts: { label: "IELTS", language: "english", cefr: false, neverExpires: false },
+  toefl: { label: "TOEFL iBT", language: "english", cefr: false, neverExpires: false },
+  duolingo: { label: "Duolingo", language: "english", cefr: false, neverExpires: false },
+  pearson: { label: "Pearson (PTE Academic)", language: "english", cefr: false, neverExpires: false },
+  tef: { label: "TEF Canada", language: "french", cefr: true, neverExpires: false },
+  tcf: { label: "TCF Canada", language: "french", cefr: true, neverExpires: false },
+  delf: { label: "DELF / DALF", language: "french", cefr: true, neverExpires: true },
+} as const;
+export type TestKey = keyof typeof TEST_INFO;
+export const TEST_KEYS = Object.keys(TEST_INFO) as TestKey[];
+export const TEST_LABELS = Object.fromEntries(TEST_KEYS.map((k) => [k, TEST_INFO[k].label])) as Record<TestKey, string>;
+export const CEFR_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
+// The tests a program asks for: those of each language whose document is not "Not asked for".
+export const testsFor = (documents: Record<DocType, Requirement>): TestKey[] =>
+  TEST_KEYS.filter((k) => documents[TEST_INFO[k].language === "english" ? "english_test" : "french_test"] !== "off");
 
 export interface EnglishSetting {
   enabled: boolean;
@@ -45,10 +56,10 @@ export interface ProgramConfig {
   documents: Record<DocType, Requirement>;
   degree: { minYears: number; relatedFields: string[] };
   average: { minPercent: number; minGpa4: number; lastThreeYearsPercent: number | null }; // null = route not offered
-  csGrades: { threshold: number; maxBelow: number; csCodePrefixes: string[]; retakePolicy: "latest" | "best" | "all" };
-  backlogs: { maxAllowed: number | null }; // failed main-subject courses not passed later; null = not checked
-  coreCourses: { minPercent: number; maxMissing: number; categories: { id: string; label: string; keywords: string[] }[] };
-  english: {
+  mainSubject: { lowGradeBelow: number; maxLowGrades: number; codePrefixes: string[]; retakePolicy: "latest" | "best" | "all" };
+  failedCourses: { maxAllowed: number | null }; // failed main-subject courses not passed later; null = not checked
+  requiredSubjects: { minPercent: number; maxMissing: number; subjects: { id: string; label: string; keywords: string[] }[] };
+  languageTests: {
     maxAgeMonths: number;
     validAtTermStart: boolean;
     // No test after a recent degree from one of these countries. Empty lists = no exemption.

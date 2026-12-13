@@ -10,7 +10,7 @@ import type { Course, Facts } from "./types.js";
 const course = (code: string, title: string, percent: number | null, status: Course["status"] = "completed"): Course => ({ code, title, percent, status });
 
 const facts: Facts = {
-  documents: ["transcript", "degree_certificate", "statement", "english_test", "reference_letter", "resume", "recognition_letter"],
+  documents: ["transcript", "degree_certificate", "statement", "english_test", "reference_letter", "resume"],
   degree: { title: "Bachelor of Science", field: "Computer Science", programYears: 4 },
   transcript: {
     average: { value: 3.37, scale: "gpa4" },
@@ -104,19 +104,19 @@ test("average: no average entered is missing", () => {
 });
 
 test("cs grades: latest attempt counts, so the retaken fail is not counted", () => {
-  const r = get(evaluate(DEFAULT_CONFIG, facts, asOf), "cs_grades");
+  const r = get(evaluate(DEFAULT_CONFIG, facts, asOf), "main_subject_grades");
   assert.equal(r.status, "met");
   assert.match(r.value, /^1 of \d+ below 70%/); // only the 60% lab remains
 });
 
 test("cs grades: counting every attempt finds the earlier fail too", () => {
-  const e = evaluate(withCfg((c) => (c.csGrades.retakePolicy = "all")), facts, asOf);
-  assert.match(get(e, "cs_grades").value, /^2 of \d+ below 70%/);
+  const e = evaluate(withCfg((c) => (c.mainSubject.retakePolicy = "all")), facts, asOf);
+  assert.match(get(e, "main_subject_grades").value, /^2 of \d+ below 70%/);
 });
 
 test("cs grades: a stricter limit of zero flags it", () => {
-  const e = evaluate(withCfg((c) => (c.csGrades.maxBelow = 0)), facts, asOf);
-  assert.equal(get(e, "cs_grades").status, "concern");
+  const e = evaluate(withCfg((c) => (c.mainSubject.maxLowGrades = 0)), facts, asOf);
+  assert.equal(get(e, "main_subject_grades").status, "concern");
 });
 
 // The general admissions page: no test after a degree "within the past two years" in Canada or a listed country.
@@ -165,7 +165,7 @@ test("exemption: a listed country with no award date needs review", () => {
 
 test("exemption: a program saved before the exemption has none", () => {
   const saved = structuredClone(DEFAULT_CONFIG);
-  Reflect.deleteProperty(saved.english, "exemption");
+  Reflect.deleteProperty(saved.languageTests, "exemption");
   assert.equal(get(evaluate(readConfig(saved), graduate("Canada", "2026-05-01"), asOf), "english").status, "missing");
 });
 
@@ -173,32 +173,32 @@ test("exemption: a program saved before the exemption has none", () => {
 const withCourses = (...extra: Course[]): Facts => ({ ...facts, transcript: { ...facts.transcript!, courses: [...facts.transcript!.courses, ...extra] } });
 
 test("backlogs: a failed course passed later is not a backlog", () => {
-  const r = get(evaluate(DEFAULT_CONFIG, facts, asOf), "backlogs");
+  const r = get(evaluate(DEFAULT_CONFIG, facts, asOf), "failed_courses");
   assert.equal(r.status, "met");
   assert.equal(r.value, "0 not passed later");
 });
 
 test("backlogs: two failed courses never passed are over the limit of one", () => {
-  const r = get(evaluate(DEFAULT_CONFIG, withCourses(course("CSCI420", "Networks", 45, "failed"), course("CSCI430", "Compilers", 50, "failed")), asOf), "backlogs");
+  const r = get(evaluate(DEFAULT_CONFIG, withCourses(course("CSCI420", "Networks", 45, "failed"), course("CSCI430", "Compilers", 50, "failed")), asOf), "failed_courses");
   assert.equal(r.status, "concern");
   assert.deepEqual(r.notes, ["CSCI420 Networks: 45%", "CSCI430 Compilers: 50%"]);
 });
 
 test("backlogs: a withdrawn retake does not clear a fail, a failed course outside the main subject is not counted", () => {
   const f = withCourses(course("CSCI420", "Networks", 45, "failed"), course("CSCI420", "Networks", null, "withdrawn"), course("HIST101", "World History", 40, "failed"));
-  const r = get(evaluate(DEFAULT_CONFIG, f, asOf), "backlogs");
+  const r = get(evaluate(DEFAULT_CONFIG, f, asOf), "failed_courses");
   assert.equal(r.status, "met");
   assert.equal(r.value, "1 not passed later");
 });
 
 test("backlogs: a program saved before this check does not run it", () => {
   const saved = structuredClone(DEFAULT_CONFIG);
-  Reflect.deleteProperty(saved, "backlogs");
-  assert.equal(evaluate(readConfig(saved), facts, asOf).results.find((r) => r.id === "backlogs"), undefined);
+  Reflect.deleteProperty(saved, "failedCourses");
+  assert.equal(evaluate(readConfig(saved), facts, asOf).results.find((r) => r.id === "failed_courses"), undefined);
 });
 
-test("core courses: two categories not taken is within the default limit", () => {
-  const r = get(evaluate(DEFAULT_CONFIG, facts, asOf), "core_courses");
+test("core courses: two subjects not taken is within the default limit", () => {
+  const r = get(evaluate(DEFAULT_CONFIG, facts, asOf), "required_subjects");
   assert.equal(r.status, "met");
   assert.equal(r.value, "6 of 8 found");
   assert.match(r.notes.join(" "), /Formal Languages/);
@@ -206,8 +206,8 @@ test("core courses: two categories not taken is within the default limit", () =>
 });
 
 test("core courses: allowing none missing flags it", () => {
-  const e = evaluate(withCfg((c) => (c.coreCourses.maxMissing = 0)), facts, asOf);
-  assert.equal(get(e, "core_courses").status, "concern");
+  const e = evaluate(withCfg((c) => (c.requiredSubjects.maxMissing = 0)), facts, asOf);
+  assert.equal(get(e, "required_subjects").status, "concern");
 });
 
 test("english: IELTS 7.0 with bands at 6.5 meets 6.5 with no part below 6.0", () => {
@@ -215,7 +215,7 @@ test("english: IELTS 7.0 with bands at 6.5 meets 6.5 with no part below 6.0", ()
 });
 
 test("english: a per-part minimum of 7.0 fails IELTS but Duolingo still passes", () => {
-  const e = evaluate(withCfg((c) => (c.english.tests.ielts.minBand = 7.0)), facts, asOf);
+  const e = evaluate(withCfg((c) => (c.languageTests.tests.ielts.minBand = 7.0)), facts, asOf);
   const r = get(e, "english");
   assert.equal(r.status, "met");
   assert.match(r.notes.join(" "), /below 7/);
@@ -224,8 +224,8 @@ test("english: a per-part minimum of 7.0 fails IELTS but Duolingo still passes",
 test("english: with Duolingo switched off and a strict IELTS, it is flagged", () => {
   const e = evaluate(
     withCfg((c) => {
-      c.english.tests.ielts.minBand = 7.0;
-      c.english.tests.duolingo.enabled = false;
+      c.languageTests.tests.ielts.minBand = 7.0;
+      c.languageTests.tests.duolingo.enabled = false;
     }),
     facts,
     asOf,
@@ -250,7 +250,7 @@ test("english: one IELTS part at 6.0 passes", () => {
 });
 
 test("english: with no limit on parts at the minimum, two at 6.0 pass", () => {
-  const e = evaluate(withCfg((c) => (c.english.tests.ielts.maxAtMin = null)), ielts([6.0, 6.0, 7.5, 7.5], 7.0), asOf);
+  const e = evaluate(withCfg((c) => (c.languageTests.tests.ielts.maxAtMin = null)), ielts([6.0, 6.0, 7.5, 7.5], 7.0), asOf);
   assert.equal(get(e, "english").status, "met");
 });
 
@@ -268,7 +268,7 @@ test("english: Pearson 60 is below 65", () => {
 
 test("english: a program saved before Pearson was added does not accept it", () => {
   const saved = structuredClone(DEFAULT_CONFIG);
-  Reflect.deleteProperty(saved.english.tests, "pearson");
+  Reflect.deleteProperty(saved.languageTests.tests, "pearson");
   const r = get(evaluate(readConfig(saved), pearson(70), asOf), "english");
   assert.equal(r.status, "concern");
   assert.match(r.notes.join(" "), /Pearson is not an accepted test/);
@@ -276,12 +276,12 @@ test("english: a program saved before Pearson was added does not accept it", () 
 
 test("settings: a program saved before a setting existed gets the default, which changes nothing", () => {
   const saved = structuredClone(DEFAULT_CONFIG);
-  Reflect.deleteProperty(saved.english.tests.ielts, "maxAtMin");
-  assert.equal(readConfig(saved).english.tests.ielts.maxAtMin, null);
+  Reflect.deleteProperty(saved.languageTests.tests.ielts, "maxAtMin");
+  assert.equal(readConfig(saved).languageTests.tests.ielts.maxAtMin, null);
 });
 
 test("english: with the term-start check off, results older than the allowed age today are not accepted", () => {
-  const e = evaluate(withCfg((c) => (c.english.validAtTermStart = false)), facts, new Date("2029-01-01"));
+  const e = evaluate(withCfg((c) => (c.languageTests.validAtTermStart = false)), facts, new Date("2029-01-01"));
   assert.equal(get(e, "english").status, "concern");
 });
 
@@ -304,10 +304,10 @@ test("english: with no intake, a passing result needs review", () => {
 
 test("settings: a program saved before the term-start check measures to today, as before", () => {
   const saved = structuredClone(DEFAULT_CONFIG);
-  Reflect.deleteProperty(saved.english, "validAtTermStart");
+  Reflect.deleteProperty(saved.languageTests, "validAtTermStart");
   Reflect.deleteProperty(saved, "termStartMonth");
   const cfg = readConfig(saved);
-  assert.equal(cfg.english.validAtTermStart, false);
+  assert.equal(cfg.languageTests.validAtTermStart, false);
   assert.deepEqual(cfg.termStartMonth, { winter: 1, summer: 5, fall: 9 });
   assert.equal(get(evaluate(cfg, { ...facts, intake: undefined }, asOf), "english").status, "met");
 });

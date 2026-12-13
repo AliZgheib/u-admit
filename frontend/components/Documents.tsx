@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConfirm } from "@/components/Confirm";
 import { json, useApi, useOpenFile } from "@/lib/api";
-import { DOC_LABELS, DOC_TYPES, TEST_LABELS, type Course, type DocType, type DocumentRow, type EnglishResult, type Facts } from "@/lib/types";
+import { CEFR_LEVELS, DOC_LABELS, DOC_TYPES, TEST_INFO, TEST_LABELS, type Course, type DocType, type DocumentRow, type EnglishResult, type Facts } from "@/lib/types";
 
-const READABLE: DocType[] = ["transcript", "english_test", "degree_certificate"];
+const READABLE: DocType[] = ["transcript", "english_test", "french_test", "degree_certificate"];
 
 type TranscriptRead = { average: { value: number; scale: "percent" | "gpa4" } | null; courses: (Omit<Course, "term"> & { term: string | null })[] };
 type EnglishRead = { test: EnglishResult["test"]; overall: number; listening: number | null; reading: number | null; writing: number | null; speaking: number | null; testDate: string | null };
@@ -25,11 +25,13 @@ function describe(type: DocType, x: unknown): [string, string][] {
       ["Withdrawn", String(t.courses.filter((c) => c.status === "withdrawn").length)],
     ];
   }
-  if (type === "english_test") {
+  if (type === "english_test" || type === "french_test") {
     const e = x as EnglishRead;
-    const rows: [string, string][] = [["Test", TEST_LABELS[e.test] ?? e.test], ["Overall", String(e.overall)]];
+    // A French test reports a level, which is stored as its position, so show its name.
+    const show = (n: number | null) => (n == null ? "-" : TEST_INFO[e.test]?.cefr ? (CEFR_LEVELS[n - 1] ?? String(n)) : String(n));
+    const rows: [string, string][] = [["Test", TEST_LABELS[e.test] ?? e.test], ["Overall", show(e.overall)]];
     if (e.listening != null || e.reading != null || e.writing != null || e.speaking != null) {
-      rows.push(["Listening", String(e.listening ?? "-")], ["Reading", String(e.reading ?? "-")], ["Writing", String(e.writing ?? "-")], ["Speaking", String(e.speaking ?? "-")]);
+      rows.push(["Listening", show(e.listening)], ["Reading", show(e.reading)], ["Writing", show(e.writing)], ["Speaking", show(e.speaking)]);
     }
     rows.push(["Test date", e.testDate ?? "not found"]);
     return rows;
@@ -61,14 +63,15 @@ function applyReading(type: DocType, x: unknown, facts: Facts, docId: string): F
       },
     };
   }
-  if (type === "english_test") {
+  if (type === "english_test" || type === "french_test") {
     const e = x as EnglishRead;
-    if (!e.testDate) return null;
+    // A diploma such as DELF or DALF never expires, so it can be added without a date.
+    if (!e.testDate && !TEST_INFO[e.test]?.neverExpires) return null;
     const parts = e.listening != null && e.reading != null && e.writing != null && e.speaking != null;
     const result: EnglishResult = {
       test: e.test,
       overall: e.overall,
-      testDate: e.testDate,
+      testDate: e.testDate ?? "",
       sourceDocId: docId,
       ...(parts ? { bands: { listening: e.listening!, reading: e.reading!, writing: e.writing!, speaking: e.speaking! } } : {}),
     };
@@ -104,12 +107,15 @@ export default function Documents({
   setFacts,
   onChanged,
   onCount,
+  hidden = [],
 }: {
   applicationId: string;
   facts: Facts;
   setFacts: (f: Facts) => void;
   onChanged: () => void;
   onCount?: (n: number) => void;
+  // Document types the program does not ask for. They are left out of the type list.
+  hidden?: DocType[];
 }) {
   const api = useApi();
   const openFile = useOpenFile();
@@ -285,7 +291,7 @@ export default function Documents({
         <div className="upload">
           <div><label htmlFor="doc-type">Document type</label>
             <select id="doc-type" value={type} onChange={(e) => setType(e.target.value as DocType)}>
-              {DOC_TYPES.map((t) => <option key={t} value={t}>{DOC_LABELS[t]}</option>)}
+              {DOC_TYPES.filter((t) => !hidden.includes(t) || t === type).map((t) => <option key={t} value={t}>{DOC_LABELS[t]}</option>)}
             </select></div>
           <div className="filepick"><label htmlFor="doc-file">File</label>
             <div className="filebox">

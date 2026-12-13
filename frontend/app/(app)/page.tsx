@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useOrganization } from "@clerk/nextjs";
 import { useApi } from "@/lib/api";
 import { OUTCOME_LABELS, type Analytics, type Outcome } from "@/lib/types";
 
@@ -10,7 +9,6 @@ function View() {
   const api = useApi();
   const [a, setA] = useState<Analytics | null>(null);
   const [error, setError] = useState("");
-  const { organization } = useOrganization();
   useEffect(() => {
     api<Analytics>("/analytics").then(setA).catch((e) => setError(e.message));
   }, [api]);
@@ -22,7 +20,7 @@ function View() {
   return (
     <>
       <h1>Overview</h1>
-      <p className="sub">Across all applications at {organization?.name ?? "this university"}.</p>
+      <p className="sub">Where applications stand, and how reviewers' decisions compare with the tool's feedback.</p>
 
       <div className="stats">
         <div className="stat"><div className="n">{a.applications.total}</div><div className="l">applications</div></div>
