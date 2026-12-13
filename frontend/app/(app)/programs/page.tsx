@@ -10,6 +10,23 @@ import { DOC_LABELS, DOC_TYPES, TEST_KEYS, TEST_LABELS, type ProgramConfig, type
 const num = (v: string): number => (v.trim() === "" || Number.isNaN(Number(v)) ? 0 : Number(v));
 const list = (v: string) => v.split(",").map((s) => s.trim()).filter(Boolean);
 
+// A comma-separated list edited as text. The text stays as typed, so a comma or a space at the end
+// is not removed while typing; only the saved list is cleaned up.
+function ListField({ value, onChange, rows }: { value: string[]; onChange: (v: string[]) => void; rows?: number }) {
+  const [text, setText] = useState(value.join(", "));
+  // Follow a change from outside (another program opened), but not this field's own edits.
+  useEffect(() => {
+    setText((t) => (list(t).join("\n") === value.join("\n") ? t : value.join(", ")));
+  }, [value]);
+  const change = (v: string) => {
+    setText(v);
+    onChange(list(v));
+  };
+  return rows
+    ? <textarea rows={rows} value={text} onChange={(e) => change(e.target.value)} />
+    : <input value={text} onChange={(e) => change(e.target.value)} />;
+}
+
 function Settings() {
   const api = useApi();
   const me = useMe();
@@ -179,7 +196,7 @@ function Settings() {
               <div><label>Or this average over the last three years (%)</label><input type="number" value={c.average.lastThreeYearsPercent ?? ""} placeholder="not offered" onChange={(e) => upd({ average: { ...c.average, lastThreeYearsPercent: e.target.value.trim() === "" ? null : num(e.target.value) } })} /></div>
             </div>
             <div className="field" style={{ marginTop: 12 }}><label>Accepted fields of study (comma separated)</label>
-              <textarea rows={2} value={c.degree.relatedFields.join(", ")} onChange={(e) => upd({ degree: { ...c.degree, relatedFields: list(e.target.value) } })} />
+              <ListField rows={2} value={c.degree.relatedFields} onChange={(v) => upd({ degree: { ...c.degree, relatedFields: v } })} />
               <p className="hint">The field on the degree must contain one of these phrases.</p></div>
           </div>
         </div>
@@ -196,7 +213,7 @@ function Settings() {
               <div><label>Failed courses not passed later, allowed</label><input type="number" min={0} value={c.backlogs.maxAllowed ?? ""} placeholder="not checked" onChange={(e) => upd({ backlogs: { maxAllowed: e.target.value.trim() === "" ? null : num(e.target.value) } })} /></div>
             </div>
             <div className="field" style={{ marginTop: 12 }}><label>Course code prefixes for the main subject (comma separated)</label>
-              <input value={c.csGrades.csCodePrefixes.join(", ")} onChange={(e) => upd({ csGrades: { ...c.csGrades, csCodePrefixes: list(e.target.value) } })} />
+              <ListField value={c.csGrades.csCodePrefixes} onChange={(v) => upd({ csGrades: { ...c.csGrades, csCodePrefixes: v } })} />
               <p className="hint">A course counts as the main subject if its code starts with one of these.</p></div>
           </div>
         </div>
@@ -217,7 +234,7 @@ function Settings() {
                   return (
                     <tr key={cat.id}>
                       <td><input value={cat.label} onChange={(e) => setCat({ label: e.target.value })} /></td>
-                      <td><input value={cat.keywords.join(", ")} onChange={(e) => setCat({ keywords: list(e.target.value) })} /></td>
+                      <td><ListField value={cat.keywords} onChange={(v) => setCat({ keywords: v })} /></td>
                       <td><button className="btn small" onClick={() => upd({ coreCourses: { ...c.coreCourses, categories: c.coreCourses.categories.filter((_, j) => j !== i) } })}>Remove</button></td>
                     </tr>
                   );
@@ -261,9 +278,9 @@ function Settings() {
             </table>
             <p className="hint">An applicant meets the requirement if any accepted test passes.</p>
             <div className="field" style={{ marginTop: 12 }}><label>No test needed after a recent degree from these countries (comma separated)</label>
-              <textarea rows={3} value={c.english.exemption.countries.join(", ")} onChange={(e) => upd({ english: { ...c.english, exemption: { ...c.english.exemption, countries: list(e.target.value) } } })} /></div>
+              <ListField rows={3} value={c.english.exemption.countries} onChange={(v) => upd({ english: { ...c.english, exemption: { ...c.english.exemption, countries: v } } })} /></div>
             <div className="field"><label>Only if the degree was taught in English (comma separated)</label>
-              <input value={c.english.exemption.countriesIfTaughtInEnglish.join(", ")} onChange={(e) => upd({ english: { ...c.english, exemption: { ...c.english.exemption, countriesIfTaughtInEnglish: list(e.target.value) } } })} /></div>
+              <ListField value={c.english.exemption.countriesIfTaughtInEnglish} onChange={(v) => upd({ english: { ...c.english, exemption: { ...c.english.exemption, countriesIfTaughtInEnglish: v } } })} /></div>
             <div className="field" style={{ maxWidth: 260 }}><label>Degree awarded within (years)</label>
               <input type="number" min={1} max={10} value={c.english.exemption.withinYears} onChange={(e) => upd({ english: { ...c.english, exemption: { ...c.english.exemption, withinYears: num(e.target.value) } } })} /></div>
             <p className="hint">Leave both lists empty for no exemption. Names are compared without case or punctuation.</p>
