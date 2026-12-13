@@ -8,10 +8,10 @@ export const DOC_TYPES = [
   "degree_certificate",
   "transcript",
   "english_test",
+  "french_test",
   "reference_letter",
   "resume",
   "identity",
-  "recognition_letter",
 ] as const;
 export type DocType = (typeof DOC_TYPES)[number];
 
@@ -20,15 +20,30 @@ export const DOC_LABELS: Record<DocType, string> = {
   degree_certificate: "Degree certificate",
   statement: "Statement of interest",
   english_test: "English test result",
+  french_test: "French test result",
   reference_letter: "Reference letters",
   resume: "Resume",
   identity: "Identity document",
-  recognition_letter: "Degree recognition letter",
 };
 
 // required: must be present. optional: may be present. off: not asked for.
 const requirement = z.enum(["required", "optional", "off"]);
 const month = z.number().int().min(1).max(12);
+
+// The tests the tool knows. A program accepts the tests of its language. A CEFR test reports a level
+// (A1 to C2) instead of a score; a level is stored as its position, A1 = 1 up to C2 = 6.
+export const CEFR_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
+export type Language = "english" | "french";
+export const TEST_INFO = {
+  ielts: { label: "IELTS", language: "english", cefr: false, neverExpires: false },
+  toefl: { label: "TOEFL iBT", language: "english", cefr: false, neverExpires: false },
+  duolingo: { label: "Duolingo", language: "english", cefr: false, neverExpires: false },
+  pearson: { label: "Pearson (PTE Academic)", language: "english", cefr: false, neverExpires: false },
+  tef: { label: "TEF Canada", language: "french", cefr: true, neverExpires: false },
+  tcf: { label: "TCF Canada", language: "french", cefr: true, neverExpires: false },
+  delf: { label: "DELF / DALF", language: "french", cefr: true, neverExpires: true }, // a diploma, valid for life
+} as const satisfies Record<string, { label: string; language: Language; cefr: boolean; neverExpires: boolean }>;
+export type TestKey = keyof typeof TEST_INFO;
 
 const englishTest = z.object({
   enabled: z.boolean(),
@@ -37,6 +52,8 @@ const englishTest = z.object({
   minBand: z.number().min(0).nullable(),
   // How many parts may sit exactly at that lowest score. null = no limit.
   maxAtMin: z.number().int().min(0).max(4).nullable().default(null),
+  // How old a result may be for this test. null = the program-wide limit below.
+  maxAgeMonths: z.number().int().min(1).nullable().default(null),
 });
 
 export const programConfigSchema = z.object({
@@ -46,10 +63,11 @@ export const programConfigSchema = z.object({
     degree_certificate: requirement,
     statement: requirement,
     english_test: requirement,
+    // Off for a program saved before French tests were added, so its results do not change.
+    french_test: requirement.default("off"),
     reference_letter: requirement,
     resume: requirement,
     identity: requirement,
-    recognition_letter: requirement,
   }),
   degree: z.object({
     minYears: z.number().int().min(1).max(8),
@@ -104,7 +122,11 @@ export const programConfigSchema = z.object({
       toefl: englishTest,
       duolingo: englishTest,
       // Off for a program saved before Pearson was added, so its results do not change.
-      pearson: englishTest.default({ enabled: false, minOverall: 65, minBand: null, maxAtMin: null }),
+      pearson: englishTest.default({ enabled: false, minOverall: 65, minBand: null, maxAtMin: null, maxAgeMonths: null }),
+      // French tests, used only when a program asks for the French test document. Levels are CEFR positions (4 = B2).
+      tef: englishTest.default({ enabled: false, minOverall: 4, minBand: null, maxAtMin: null, maxAgeMonths: null }),
+      tcf: englishTest.default({ enabled: false, minOverall: 4, minBand: null, maxAtMin: null, maxAgeMonths: null }),
+      delf: englishTest.default({ enabled: false, minOverall: 4, minBand: null, maxAtMin: null, maxAgeMonths: null }),
     }),
   }),
   letters: z.object({
@@ -135,10 +157,10 @@ export const DEFAULT_CONFIG: ProgramConfig = {
     degree_certificate: "required", // default
     statement: "required",
     english_test: "required",
+    french_test: "off", // for programs at universities that ask for French
     reference_letter: "required",
     resume: "required", // "Resume" (Graduate Studies MAC page)
     identity: "optional", // default
-    recognition_letter: "optional", // default
   },
   degree: {
     minYears: 4,
@@ -208,10 +230,13 @@ export const DEFAULT_CONFIG: ProgramConfig = {
       withinYears: 2,
     },
     tests: {
-      ielts: { enabled: true, minOverall: 6.5, minBand: 6.0, maxAtMin: 1 }, // "no more than one band score of 6.0"
-      toefl: { enabled: true, minOverall: 92, minBand: 23, maxAtMin: null }, // "a minimum of 23 in each band"
-      duolingo: { enabled: true, minOverall: 120, minBand: null, maxAtMin: null },
-      pearson: { enabled: true, minOverall: 65, minBand: null, maxAtMin: null }, // "Minimum Pearson: 65"
+      ielts: { enabled: true, minOverall: 6.5, minBand: 6.0, maxAtMin: 1, maxAgeMonths: null }, // "no more than one band score of 6.0"
+      toefl: { enabled: true, minOverall: 92, minBand: 23, maxAtMin: null, maxAgeMonths: null }, // "a minimum of 23 in each band"
+      duolingo: { enabled: true, minOverall: 120, minBand: null, maxAtMin: null, maxAgeMonths: null },
+      pearson: { enabled: true, minOverall: 65, minBand: null, maxAtMin: null, maxAgeMonths: null }, // "Minimum Pearson: 65"
+      tef: { enabled: false, minOverall: 4, minBand: null, maxAtMin: null, maxAgeMonths: null },
+      tcf: { enabled: false, minOverall: 4, minBand: null, maxAtMin: null, maxAgeMonths: null },
+      delf: { enabled: false, minOverall: 4, minBand: null, maxAtMin: null, maxAgeMonths: null },
     },
   },
   letters: { minCount: 2 },

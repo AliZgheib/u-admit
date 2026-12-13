@@ -10,7 +10,7 @@ import type { Course, Facts } from "./types.js";
 const course = (code: string, title: string, percent: number | null, status: Course["status"] = "completed"): Course => ({ code, title, percent, status });
 
 const facts: Facts = {
-  documents: ["transcript", "degree_certificate", "statement", "english_test", "reference_letter", "resume", "recognition_letter"],
+  documents: ["transcript", "degree_certificate", "statement", "english_test", "reference_letter", "resume"],
   degree: { title: "Bachelor of Science", field: "Computer Science", programYears: 4 },
   transcript: {
     average: { value: 3.37, scale: "gpa4" },

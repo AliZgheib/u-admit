@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DOC_TYPES } from "../config/program-config.js";
+import { DOC_TYPES, TEST_INFO } from "../config/program-config.js";
 import type { Facts } from "./types.js";
 
 const course = z.object({
@@ -11,7 +11,7 @@ const course = z.object({
 });
 
 const english = z.object({
-  test: z.enum(["ielts", "toefl", "duolingo", "pearson"]),
+  test: z.enum(["ielts", "toefl", "duolingo", "pearson", "tef", "tcf", "delf"]),
   overall: z.number().min(0),
   bands: z
     .object({
@@ -21,8 +21,11 @@ const english = z.object({
       speaking: z.number().min(0),
     })
     .optional(),
-  testDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  testDate: z.string(),
   sourceDocId: z.string().uuid().optional(),
+}).refine((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.testDate) || (r.testDate === "" && TEST_INFO[r.test].neverExpires), {
+  path: ["testDate"],
+  message: "Enter the test date (a diploma that never expires, such as DELF, may leave it empty)",
 });
 
 export const factsSchema: z.ZodType<Facts> = z.object({

@@ -2,13 +2,19 @@ import {
   DOC_LABELS,
   DOC_TYPES,
   type DocType,
+  type Language,
   type ProgramConfig,
+  CEFR_LEVELS,
+  TEST_INFO,
 } from "../config/program-config.js";
 import { parseIntake } from "./intake.js";
 import type { Course, EnglishResult, Evaluation, Facts, RuleResult, Status } from "./types.js";
 
 const lc = (s: string) => s.toLowerCase();
-const TEST_NAME = { ielts: "IELTS", toefl: "TOEFL", duolingo: "Duolingo", pearson: "Pearson" } as const;
+const TEST_NAME = { ielts: "IELTS", toefl: "TOEFL", duolingo: "Duolingo", pearson: "Pearson", tef: "TEF Canada", tcf: "TCF Canada", delf: "DELF/DALF" } as const;
+// A CEFR test stores its level as a position (B2 = 4). Everything shown to a reviewer uses the level's name.
+const fmt = (test: EnglishResult["test"], n: number) => (TEST_INFO[test].cefr ? (CEFR_LEVELS[n - 1] ?? String(n)) : String(n));
+const LANGUAGE_LABEL = { english: "English proficiency", french: "French proficiency" } as const;
 const monthsBetween = (from: Date, to: Date) =>
   (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth()) - (to.getDate() < from.getDate() ? 1 : 0);
 
@@ -218,23 +224,30 @@ function englishExemption(cfg: ProgramConfig, facts: Facts, asOf: Date): Exempti
   return { status: "exempt", text: `degree from ${d.country}, awarded ${d.awardedOn}` };
 }
 
-// ---------- english ----------
-function englishRule(cfg: ProgramConfig, facts: Facts, asOf: Date, ex: Exemption): RuleResult {
-  const enabled = (Object.keys(cfg.english.tests) as (keyof typeof cfg.english.tests)[]).filter((t) => cfg.english.tests[t].enabled);
-  const exempts = cfg.english.exemption.countries.length + cfg.english.exemption.countriesIfTaughtInEnglish.length > 0;
+// ---------- language tests ----------
+// One rule per language, each driven by its own document setting (English test, French test). Only the
+// results of that language are looked at, so a French result never counts toward the English rule.
+function languageRule(cfg: ProgramConfig, facts: Facts, asOf: Date, ex: Exemption, lang: Language): RuleResult {
+  const id = lang;
+  const label = LANGUAGE_LABEL[lang];
+  const results = facts.english.filter((r) => TEST_INFO[r.test].language === lang);
+  // A test counts only if it is switched on.
+  const accepted = (t: keyof typeof cfg.english.tests) => cfg.english.tests[t].enabled;
+  const enabled = (Object.keys(cfg.english.tests) as (keyof typeof cfg.english.tests)[]).filter((t) => TEST_INFO[t].language === lang && accepted(t));
+  const exempts = !!ex && cfg.english.exemption.countries.length + cfg.english.exemption.countriesIfTaughtInEnglish.length > 0;
   const rule = enabled
     .map((t) => {
       const s = cfg.english.tests[t];
-      return `${TEST_NAME[t]} ${s.minOverall}`;
+      return `${TEST_NAME[t]} ${fmt(t, s.minOverall)}`;
     })
     .join(" or ") +
     (cfg.english.validAtTermStart ? ", still valid when the term starts" : "") +
     (exempts ? `; no test after a degree from a listed country in the last ${cfg.english.exemption.withinYears} years` : "");
-  if (ex?.status === "exempt") return result({ id: "english", label: "English proficiency", rule, status: "met", value: `No test needed: ${ex.text}` });
+  if (ex?.status === "exempt") return result({ id, label, rule, status: "met", value: `No test needed: ${ex.text}` });
   // A listed country with no date, or one that needs the language confirmed, is for the reviewer to settle.
   const pending = ex && ex.status !== "too_old" ? ex.text : null;
-  if (!facts.english.length) {
-    return result({ id: "english", label: "English proficiency", rule, status: pending ? "unclear" : "missing", value: "no test result", notes: ex ? [ex.text] : [] });
+  if (!results.length) {
+    return result({ id, label, rule, status: pending ? "unclear" : "missing", value: "no test result", notes: ex ? [ex.text] : [] });
   }
   // A result must still be valid on the first day of the applicant's term, not only today.
   const intake = parseIntake(facts.intake);
@@ -243,48 +256,52 @@ function englishRule(cfg: ProgramConfig, facts: Facts, asOf: Date, ex: Exemption
     : null;
   const notes: string[] = [];
   let met: EnglishResult | undefined;
-  for (const r of facts.english) {
+  let safePass = false; // a passing result that never expires, so the term start does not matter
+  for (const r of results) {
     const s = cfg.english.tests[r.test];
-    if (!s.enabled) {
+    if (!accepted(r.test)) {
       notes.push(`${TEST_NAME[r.test]} is not an accepted test.`);
       continue;
     }
+    // A diploma such as DELF or DALF never expires, so its date is not checked.
+    const limit = s.maxAgeMonths ?? cfg.english.maxAgeMonths;
     const age = monthsBetween(new Date(r.testDate), termStart ?? asOf);
-    if (age > cfg.english.maxAgeMonths) {
+    if (!TEST_INFO[r.test].neverExpires && age > limit) {
       notes.push(termStart
-        ? `${TEST_NAME[r.test]} from ${r.testDate} will be older than ${cfg.english.maxAgeMonths} months when ${facts.intake} starts.`
-        : `${TEST_NAME[r.test]} from ${r.testDate} is older than ${cfg.english.maxAgeMonths} months.`);
+        ? `${TEST_NAME[r.test]} from ${r.testDate} will be older than ${limit} months when ${facts.intake} starts.`
+        : `${TEST_NAME[r.test]} from ${r.testDate} is older than ${limit} months.`);
       continue;
     }
     if (r.overall < s.minOverall) {
-      notes.push(`${TEST_NAME[r.test]} overall ${r.overall} is below ${s.minOverall}.`);
+      notes.push(`${TEST_NAME[r.test]} overall ${fmt(r.test, r.overall)} is below ${fmt(r.test, s.minOverall)}.`);
       continue;
     }
     if (s.minBand !== null && r.bands) {
       const parts = Object.entries(r.bands);
       const bad = parts.filter(([, v]) => v < s.minBand!);
       if (bad.length) {
-        notes.push(`${TEST_NAME[r.test]} ${bad.map(([k, v]) => `${k} ${v}`).join(", ")} below ${s.minBand}.`);
+        notes.push(`${TEST_NAME[r.test]} ${bad.map(([k, v]) => `${k} ${fmt(r.test, v)}`).join(", ")} below ${fmt(r.test, s.minBand)}.`);
         continue;
       }
       // Some programs allow only a few parts at the lowest score, such as one IELTS band at 6.0.
       const atMin = parts.filter(([, v]) => v === s.minBand);
       if (s.maxAtMin !== null && atMin.length > s.maxAtMin) {
-        notes.push(`${TEST_NAME[r.test]} has ${atMin.length} parts at ${s.minBand} (${atMin.map(([k]) => k).join(", ")}); at most ${s.maxAtMin} allowed.`);
+        notes.push(`${TEST_NAME[r.test]} has ${atMin.length} parts at ${fmt(r.test, s.minBand)} (${atMin.map(([k]) => k).join(", ")}); at most ${s.maxAtMin} allowed.`);
         continue;
       }
     }
     met = met ?? r;
+    if (TEST_INFO[r.test].neverExpires) safePass = true;
   }
-  const value = facts.english.map((r) => `${TEST_NAME[r.test]} ${r.overall}`).join(", ");
+  const value = results.map((r) => `${TEST_NAME[r.test]} ${fmt(r.test, r.overall)}`).join(", ");
   // Passing today is not enough when the program checks the term start and the intake is unknown.
-  if (met && cfg.english.validAtTermStart && !termStart) {
+  if (met && cfg.english.validAtTermStart && !termStart && !safePass) {
     notes.push("Set the intake to check that the result is still valid when the term starts.");
-    return result({ id: "english", label: "English proficiency", rule, status: "unclear", value, notes });
+    return result({ id, label, rule, status: "unclear", value, notes });
   }
-  if (met) return result({ id: "english", label: "English proficiency", rule, status: "met", value, notes });
+  if (met) return result({ id, label, rule, status: "met", value, notes });
   if (ex) notes.push(ex.text);
-  return result({ id: "english", label: "English proficiency", rule, status: pending ? "unclear" : "concern", value, notes });
+  return result({ id, label, rule, status: pending ? "unclear" : "concern", value, notes });
 }
 
 // ---------- letters and statement ----------
@@ -335,13 +352,16 @@ export function evaluate(cfg: ProgramConfig, facts: Facts, asOf: Date = new Date
     return req === "required" || (req === "optional" && (entered || facts.documents.includes(type)));
   };
   const when = (on: boolean, rules: RuleResult[]) => (on ? rules : []);
+  const gave = (lang: Language) => facts.english.some((r) => TEST_INFO[r.test].language === lang);
   const results: RuleResult[] = [
     ...documentRules(cfg, facts, exemption?.status === "exempt"),
     ...namesRule(facts),
     ...when(asked("statement", !!facts.statement), [statementRule(cfg, facts)]),
     ...when(asked("degree_certificate", !!facts.degree), [degreeRule(cfg, facts)]),
     ...when(asked("transcript", !!facts.transcript), [averageRule(cfg, facts), csGradesRule(cfg, facts), ...backlogsRule(cfg, facts), coreCoursesRule(cfg, facts)]),
-    ...when(asked("english_test", facts.english.length > 0), [englishRule(cfg, facts, asOf, exemption)]),
+    // The country exemption is for the English test only.
+    ...when(asked("english_test", gave("english")), [languageRule(cfg, facts, asOf, exemption, "english")]),
+    ...when(asked("french_test", gave("french")), [languageRule(cfg, facts, asOf, null, "french")]),
     ...when(asked("reference_letter", facts.letters.length > 0), [lettersRule(cfg, facts)]),
   ];
   const summary: Record<Status, number> = { met: 0, concern: 0, missing: 0, unclear: 0 };

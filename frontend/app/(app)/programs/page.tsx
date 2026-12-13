@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useConfirm } from "@/components/Confirm";
 import { useMe } from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
-import { DOC_LABELS, DOC_TYPES, TEST_KEYS, TEST_LABELS, type ProgramConfig, type ProgramRow, type Requirement } from "@/lib/types";
+import { CEFR_LEVELS, DOC_LABELS, DOC_TYPES, TEST_INFO, TEST_KEYS, TEST_LABELS, type Language, type ProgramConfig, type ProgramRow, type Requirement } from "@/lib/types";
 
 
 const num = (v: string): number => (v.trim() === "" || Number.isNaN(Number(v)) ? 0 : Number(v));
@@ -25,6 +25,38 @@ function ListField({ value, onChange, rows }: { value: string[]; onChange: (v: s
   return rows
     ? <textarea rows={rows} value={text} onChange={(e) => change(e.target.value)} />
     : <input value={text} onChange={(e) => change(e.target.value)} />;
+}
+
+// The tests of one language, with the minimum score or level for each.
+function TestsTable({ c, upd, language }: { c: ProgramConfig; upd: (patch: Partial<ProgramConfig>) => void; language: Language }) {
+  return (
+    <table>
+      <thead><tr><th>Test</th><th>Accepted</th><th>Minimum overall</th><th>Minimum for any single part</th><th>Parts allowed at that minimum</th><th>Result valid for (months)</th></tr></thead>
+      <tbody>
+        {TEST_KEYS.filter((k) => TEST_INFO[k].language === language).map((key) => {
+          const t = c.english.tests[key];
+          const cefr = TEST_INFO[key].cefr;
+          const level = (v: number | null, none: string, set: (n: number | null) => void) => (
+            <select value={v ?? ""} onChange={(e) => set(e.target.value === "" ? null : Number(e.target.value))}>
+              {none && <option value="">{none}</option>}
+              {CEFR_LEVELS.map((name, i) => <option key={name} value={i + 1}>{name}</option>)}
+            </select>
+          );
+          const setT = (patch: Partial<typeof t>) => upd({ english: { ...c.english, tests: { ...c.english.tests, [key]: { ...t, ...patch } } } });
+          return (
+            <tr key={key}>
+              <td>{TEST_LABELS[key]}</td>
+              <td><input type="checkbox" checked={t.enabled} onChange={(e) => setT({ enabled: e.target.checked })} /></td>
+              <td>{cefr ? level(t.minOverall, "", (n) => setT({ minOverall: n ?? 1 })) : <input type="number" step="0.5" value={t.minOverall} onChange={(e) => setT({ minOverall: num(e.target.value) })} />}</td>
+              <td>{cefr ? level(t.minBand, "no limit", (n) => setT({ minBand: n })) : <input type="number" step="0.5" value={t.minBand ?? ""} placeholder="no limit" onChange={(e) => setT({ minBand: e.target.value.trim() === "" ? null : num(e.target.value) })} />}</td>
+              <td><input type="number" min={0} max={4} value={t.maxAtMin ?? ""} placeholder="no limit" onChange={(e) => setT({ maxAtMin: e.target.value.trim() === "" ? null : num(e.target.value) })} /></td>
+              <td>{TEST_INFO[key].neverExpires ? <span className="hint">never expires</span> : <input type="number" min={1} value={t.maxAgeMonths ?? ""} placeholder="program limit" onChange={(e) => setT({ maxAgeMonths: e.target.value.trim() === "" ? null : num(e.target.value) })} />}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
 }
 
 function Settings() {
@@ -253,39 +285,31 @@ function Settings() {
         </div>
         )}
 
-        {c.documents.english_test !== "off" && (
+        {(c.documents.english_test !== "off" || c.documents.french_test !== "off") && (
         <div className="panel">
-          <header><h2>English tests</h2></header>
+          <header><h2>How old a test result may be</h2></header>
           <div className="body">
             <div className="field" style={{ maxWidth: 260 }}><label>Oldest accepted result (months)</label>
               <input type="number" value={c.english.maxAgeMonths} onChange={(e) => upd({ english: { ...c.english, maxAgeMonths: num(e.target.value) } })} /></div>
             <label className="inline"><input type="checkbox" checked={c.english.validAtTermStart} onChange={(e) => upd({ english: { ...c.english, validAtTermStart: e.target.checked } })} /> The result must still be valid when the applicant&apos;s term starts</label>
             {c.english.validAtTermStart && (
-              <div className="row" style={{ margin: "10px 0 14px" }}>
+              <div className="row" style={{ margin: "10px 0 0" }}>
                 {(["winter", "summer", "fall"] as const).map((t) => (
                   <div key={t}><label>{t[0].toUpperCase() + t.slice(1)} term starts in month (1 to 12)</label>
                     <input type="number" min={1} max={12} value={c.termStartMonth[t]} onChange={(e) => upd({ termStartMonth: { ...c.termStartMonth, [t]: num(e.target.value) } })} /></div>
                 ))}
               </div>
             )}
-            <table>
-              <thead><tr><th>Test</th><th>Accepted</th><th>Minimum overall</th><th>Minimum for any single part</th><th>Parts allowed at that minimum</th></tr></thead>
-              <tbody>
-                {TEST_KEYS.map((key) => {
-                  const t = c.english.tests[key];
-                  const setT = (patch: Partial<typeof t>) => upd({ english: { ...c.english, tests: { ...c.english.tests, [key]: { ...t, ...patch } } } });
-                  return (
-                    <tr key={key}>
-                      <td>{TEST_LABELS[key]}</td>
-                      <td><input type="checkbox" checked={t.enabled} onChange={(e) => setT({ enabled: e.target.checked })} /></td>
-                      <td><input type="number" step="0.5" value={t.minOverall} onChange={(e) => setT({ minOverall: num(e.target.value) })} /></td>
-                      <td><input type="number" step="0.5" value={t.minBand ?? ""} placeholder="no limit" onChange={(e) => setT({ minBand: e.target.value.trim() === "" ? null : num(e.target.value) })} /></td>
-                      <td><input type="number" min={0} max={4} value={t.maxAtMin ?? ""} placeholder="no limit" onChange={(e) => setT({ maxAtMin: e.target.value.trim() === "" ? null : num(e.target.value) })} /></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <p className="hint">A test can have its own limit in the tables below. The limit here is used when it does not.</p>
+          </div>
+        </div>
+        )}
+
+        {c.documents.english_test !== "off" && (
+        <div className="panel">
+          <header><h2>English tests</h2></header>
+          <div className="body">
+            <TestsTable c={c} upd={upd} language="english" />
             <p className="hint">An applicant meets the requirement if any accepted test passes.</p>
             <div className="field" style={{ marginTop: 12 }}><label>No test needed after a recent degree from these countries (comma separated)</label>
               <ListField rows={3} value={c.english.exemption.countries} onChange={(v) => upd({ english: { ...c.english, exemption: { ...c.english.exemption, countries: v } } })} /></div>
@@ -294,6 +318,16 @@ function Settings() {
             <div className="field" style={{ maxWidth: 260 }}><label>Degree awarded within (years)</label>
               <input type="number" min={1} max={10} value={c.english.exemption.withinYears} onChange={(e) => upd({ english: { ...c.english, exemption: { ...c.english.exemption, withinYears: num(e.target.value) } } })} /></div>
             <p className="hint">Leave both lists empty for no exemption. Names are compared without case or punctuation.</p>
+          </div>
+        </div>
+        )}
+
+        {c.documents.french_test !== "off" && (
+        <div className="panel">
+          <header><h2>French tests</h2></header>
+          <div className="body">
+            <TestsTable c={c} upd={upd} language="french" />
+            <p className="hint">Levels follow the European scale (A1 to C2). An applicant meets the requirement if any accepted test passes.</p>
           </div>
         </div>
         )}
