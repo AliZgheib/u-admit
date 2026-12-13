@@ -36,6 +36,13 @@
       "when": 1797037870418,
       "tag": "0004_pretty_firestar",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797196774858,
+      "tag": "0005_smooth_stellaris",
+      "breakpoints": true
     }
   ]
 }

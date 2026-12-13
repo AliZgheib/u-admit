@@ -1,4 +1,5 @@
-import { bigserial, boolean, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { bigserial, boolean, check, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { ProgramConfig } from "../config/program-config.js";
 import type { Evaluation, Facts } from "../rules/types.js";
 
@@ -20,7 +21,8 @@ export const applications = pgTable("applications", {
   id: uuid("id").primaryKey().defaultRandom(),
   programId: uuid("program_id").notNull().references(() => programs.id),
   applicantName: text("applicant_name").notNull(),
-  intake: text("intake"),
+  // Required, as "Winter 2027", "Summer 2027" or "Fall 2027". The year range is checked by the server.
+  intake: text("intake").notNull(),
   // draft: documents being added. in_review: ready for the reviewer. decided: outcome recorded.
   status: text("status").notNull().default("draft"),
   // Facts confirmed by staff from the documents. The rules engine reads only this.
@@ -28,7 +30,7 @@ export const applications = pgTable("applications", {
   createdBy: text("created_by").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [check("applications_intake_format", sql`${t.intake} ~ '^(Winter|Summer|Fall) [0-9]{4}$'`)]);
 
 export const documents = pgTable("documents", {
   id: uuid("id").primaryKey().defaultRandom(),
