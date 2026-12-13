@@ -11,7 +11,7 @@ const course = z.object({
 });
 
 const english = z.object({
-  test: z.enum(["ielts", "toefl", "duolingo", "pearson", "tef", "tcf", "delf"]),
+  test: z.enum(["ielts", "toefl", "toefl_2026", "duolingo", "pearson", "tef", "tcf", "delf"]),
   overall: z.number().min(0),
   bands: z
     .object({

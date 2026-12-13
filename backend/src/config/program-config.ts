@@ -36,7 +36,10 @@ export const CEFR_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 export type Language = "english" | "french";
 export const TEST_INFO = {
   ielts: { label: "IELTS", language: "english", cefr: false, neverExpires: false },
-  toefl: { label: "TOEFL iBT", language: "english", cefr: false, neverExpires: false },
+  // TOEFL iBT moved from a 0 to 120 scale to a 1 to 6 scale on 21 January 2026 (ETS), so each scale is
+  // its own test with its own minimums. A report's date says which scale it uses.
+  toefl: { label: "TOEFL iBT, 0 to 120 (taken before 21 Jan 2026)", language: "english", cefr: false, neverExpires: false },
+  toefl_2026: { label: "TOEFL iBT, 1 to 6 (taken from 21 Jan 2026)", language: "english", cefr: false, neverExpires: false },
   duolingo: { label: "Duolingo", language: "english", cefr: false, neverExpires: false },
   pearson: { label: "Pearson (PTE Academic)", language: "english", cefr: false, neverExpires: false },
   tef: { label: "TEF Canada", language: "french", cefr: true, neverExpires: false },
@@ -125,6 +128,8 @@ export const programConfigSchema = z.object({
     tests: z.object({
       ielts: englishTest,
       toefl: englishTest,
+      // Off for a program saved before the 1 to 6 scale was added, so its results do not change.
+      toefl_2026: englishTest.default({ enabled: false, minOverall: 4.5, minBand: null, maxAtMin: null }),
       duolingo: englishTest,
       // Off for a program saved before Pearson was added, so its results do not change.
       pearson: englishTest.default({ enabled: false, minOverall: 65, minBand: null, maxAtMin: null }),
@@ -270,6 +275,7 @@ export const DEFAULT_CONFIG: ProgramConfig = {
     tests: {
       ielts: { enabled: true, minOverall: 6.5, minBand: 6.0, maxAtMin: 1 }, // "no more than one band score of 6.0"
       toefl: { enabled: true, minOverall: 92, minBand: 23, maxAtMin: null }, // "a minimum of 23 in each band"
+      toefl_2026: { enabled: false, minOverall: 4.5, minBand: null, maxAtMin: null },
       duolingo: { enabled: true, minOverall: 120, minBand: null, maxAtMin: null },
       pearson: { enabled: true, minOverall: 65, minBand: null, maxAtMin: null }, // "Minimum Pearson: 65"
       tef: { enabled: false, minOverall: 4, minBand: null, maxAtMin: null },
@@ -308,6 +314,7 @@ export const NEW_PROGRAM_CONFIG: ProgramConfig = {
     tests: {
       ielts: { enabled: false, minOverall: 0, minBand: null, maxAtMin: null },
       toefl: { enabled: false, minOverall: 0, minBand: null, maxAtMin: null },
+      toefl_2026: { enabled: false, minOverall: 0, minBand: null, maxAtMin: null },
       duolingo: { enabled: false, minOverall: 0, minBand: null, maxAtMin: null },
       pearson: { enabled: false, minOverall: 0, minBand: null, maxAtMin: null },
       tef: { enabled: false, minOverall: 1, minBand: null, maxAtMin: null },

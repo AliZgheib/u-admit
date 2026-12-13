@@ -29,7 +29,8 @@ export type Requirement = "required" | "optional" | "off";
 export type Language = "english" | "french";
 export const TEST_INFO = {
   ielts: { label: "IELTS", language: "english", cefr: false, neverExpires: false },
-  toefl: { label: "TOEFL iBT", language: "english", cefr: false, neverExpires: false },
+  toefl: { label: "TOEFL iBT, 0 to 120 (taken before 21 Jan 2026)", language: "english", cefr: false, neverExpires: false },
+  toefl_2026: { label: "TOEFL iBT, 1 to 6 (taken from 21 Jan 2026)", language: "english", cefr: false, neverExpires: false },
   duolingo: { label: "Duolingo", language: "english", cefr: false, neverExpires: false },
   pearson: { label: "Pearson (PTE Academic)", language: "english", cefr: false, neverExpires: false },
   tef: { label: "TEF Canada", language: "french", cefr: true, neverExpires: false },

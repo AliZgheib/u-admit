@@ -64,7 +64,7 @@ function Page_() {
   const [notAsked, setNotAsked] = useState<DocType[]>([]);
   // A section of facts follows its document's setting: shown when the document is required or optional.
   const asked = (t: DocType) => !notAsked.includes(t);
-  const [testOptions, setTestOptions] = useState<TestKey[]>(["ielts", "toefl", "duolingo", "pearson"]);
+  const [testOptions, setTestOptions] = useState<TestKey[]>(["ielts", "toefl", "toefl_2026", "duolingo", "pearson"]);
   const [step, setStep] = useState(0);
   const [docCount, setDocCount] = useState<number | null>(null);
   const stepStarted = useRef(false);

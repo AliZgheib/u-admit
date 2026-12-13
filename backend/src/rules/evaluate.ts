@@ -11,7 +11,9 @@ import { parseIntake } from "./intake.js";
 import type { Course, EnglishResult, Evaluation, Facts, RuleResult, Status } from "./types.js";
 
 const lc = (s: string) => s.toLowerCase();
-const TEST_NAME = { ielts: "IELTS", toefl: "TOEFL", duolingo: "Duolingo", pearson: "Pearson", tef: "TEF Canada", tcf: "TCF Canada", delf: "DELF/DALF" } as const;
+const TEST_NAME = { ielts: "IELTS", toefl: "TOEFL", toefl_2026: "TOEFL (1 to 6)", duolingo: "Duolingo", pearson: "Pearson", tef: "TEF Canada", tcf: "TCF Canada", delf: "DELF/DALF" } as const;
+// TOEFL iBT reports use the 1 to 6 scale for tests taken from this date, and the 0 to 120 scale before it (ETS).
+const TOEFL_NEW_SCALE_FROM = "2026-01-21";
 // A CEFR test stores its level as a position (B2 = 4). Everything shown to a reviewer uses the level's name.
 const fmt = (test: EnglishResult["test"], n: number) => (TEST_INFO[test].cefr ? (CEFR_LEVELS[n - 1] ?? String(n)) : String(n));
 const LANGUAGE_LABEL = { english: "English proficiency", french: "French proficiency" } as const;
@@ -268,6 +270,13 @@ function languageRule(cfg: ProgramConfig, facts: Facts, asOf: Date, ex: Exemptio
     const s = cfg.languageTests.tests[r.test];
     if (!accepted(r.test)) {
       notes.push(`${TEST_NAME[r.test]} is not an accepted test.`);
+      continue;
+    }
+    // A TOEFL score on the wrong scale for its date cannot be compared with that scale's minimum.
+    const wrongScale = r.testDate !== "" && (r.test === "toefl" ? r.testDate >= TOEFL_NEW_SCALE_FROM : r.test === "toefl_2026" && r.testDate < TOEFL_NEW_SCALE_FROM);
+    if (wrongScale) {
+      const right = r.test === "toefl" ? "toefl_2026" : "toefl";
+      notes.push(`A TOEFL taken on ${r.testDate} is reported on the ${right === "toefl" ? "0 to 120" : "1 to 6"} scale. Enter it as ${TEST_INFO[right].label}.`);
       continue;
     }
     // A diploma such as DELF or DALF never expires, so its date is not checked.
