@@ -56,6 +56,8 @@ function Page_() {
   const [statementMinWords, setStatementMinWords] = useState(0);
   // The tests this program asks for: those of each language whose document is not "Not asked for".
   const [notAsked, setNotAsked] = useState<DocType[]>([]);
+  // A section of facts follows its document's setting: shown when the document is required or optional.
+  const asked = (t: DocType) => !notAsked.includes(t);
   const [testOptions, setTestOptions] = useState<TestKey[]>(["ielts", "toefl", "duolingo", "pearson"]);
   const [step, setStep] = useState(0);
   const [docCount, setDocCount] = useState<number | null>(null);
@@ -203,7 +205,7 @@ function Page_() {
       )}
       {step === 1 && (
         <>
-          {statementMinWords > 0 && (
+          {statementMinWords > 0 && asked("statement") && (
             <div className="panel">
               <header><h2>Statement of interest</h2></header>
               <div className="body">
@@ -214,6 +216,7 @@ function Page_() {
             </div>
           )}
 
+          {asked("degree_certificate") && (
           <div className="panel">
             <header><h2>Degree</h2></header>
             <div className="body row">
@@ -224,7 +227,9 @@ function Page_() {
               <div><label>Date awarded</label><input type="date" value={facts.degree?.awardedOn ?? ""} onChange={(e) => set({ degree: { title: "", field: "", ...facts.degree, awardedOn: e.target.value || undefined } })} /></div>
             </div>
           </div>
+          )}
 
+          {asked("transcript") && (
           <div className="panel">
             <header><h2>Transcript</h2></header>
             <div className="body">
@@ -249,6 +254,7 @@ function Page_() {
               </div>
             </div>
           </div>
+          )}
 
           {coursesOpen && (
             <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setCoursesOpen(false); }}>
@@ -287,6 +293,7 @@ function Page_() {
             </div>
           )}
 
+          {testOptions.length > 0 && (
           <div className="panel">
             <header><h2>{testOptions.some((k) => TEST_INFO[k].language === "english") && testOptions.some((k) => TEST_INFO[k].language === "french") ? "English and French" : testOptions.some((k) => TEST_INFO[k].language === "french") ? "French" : "English"} test results</h2>
               <button className="btn small" onClick={() => set({ english: [...facts.english, { test: testOptions[0] ?? "ielts", overall: 0, testDate: "" }] })}>Add result</button></header>
@@ -317,7 +324,11 @@ function Page_() {
               <p className="hint">Leave the four parts empty for a test that does not report them.</p>
             </div>
           </div>
+          )}
 
+          {!(statementMinWords > 0 && asked("statement")) && !asked("degree_certificate") && !asked("transcript") && testOptions.length === 0 && (
+            <p className="hint">This program does not ask for any facts to be entered.</p>
+          )}
         </>
       )}
       {step === 2 && (
