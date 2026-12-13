@@ -11,6 +11,20 @@ import { counts, needsReview, summaryText, type ApplicationListItem, type Applic
 const pct = (n: number, s: Summary) => (n / Math.max(1, Object.values(counts(s)).reduce((a, b) => a + b, 0))) * 100;
 const STATUS_LABEL = { draft: "Draft", in_review: "In review", decided: "Decided" } as const;
 
+// The current term and the eight after it. Winter starts in January, Summer in May, Fall in September.
+function upcomingIntakes(now = new Date()): string[] {
+  const terms = ["Winter", "Summer", "Fall"];
+  let i = now.getMonth() < 4 ? 0 : now.getMonth() < 8 ? 1 : 2;
+  let year = now.getFullYear();
+  const out: string[] = [];
+  while (out.length < 9) {
+    out.push(`${terms[i]} ${year}`);
+    i = (i + 1) % 3;
+    if (i === 0) year++;
+  }
+  return out;
+}
+
 function Dashboard() {
   const api = useApi();
   const router = useRouter();
@@ -92,7 +106,11 @@ function Dashboard() {
               {programs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select></div>
           <div><label>Applicant name</label><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" required /></div>
-          <div><label>Intake (optional)</label><input value={intake} onChange={(e) => setIntake(e.target.value)} placeholder="Fall 2027" /></div>
+          <div><label>Intake</label>
+            <select value={intake} onChange={(e) => setIntake(e.target.value)}>
+              <option value="">Not set</option>
+              {upcomingIntakes().map((t) => <option key={t} value={t}>{t}</option>)}
+            </select></div>
           <div className="fit"><button className="btn primary" type="submit" disabled={programs.length === 0}>Create</button></div>
         </form>
       </div>

@@ -13,6 +13,7 @@ import { evaluate } from "./rules/evaluate.js";
 import { nameMatch } from "./names.js";
 import type { Facts } from "./rules/types.js";
 import { emptyFacts, factsSchema } from "./rules/facts-schema.js";
+import { parseIntake } from "./rules/intake.js";
 
 const wrap =
   (fn: (req: Request, res: Response) => Promise<void>): RequestHandler =>
@@ -299,6 +300,11 @@ router.post("/applications", wrap(async (req, res) => {
   const body = z.object({ applicantName: z.string().min(1).max(200), intake: z.string().max(50).optional(), programId: z.string().uuid() }).safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: "applicantName and programId are required" });
+    return;
+  }
+  // The intake decides when the term starts, which the English test check needs.
+  if (body.data.intake !== undefined && !parseIntake(body.data.intake)) {
+    res.status(400).json({ error: "Choose the intake from the list, for example Fall 2027." });
     return;
   }
   const actor = actorOf(res).userId;
