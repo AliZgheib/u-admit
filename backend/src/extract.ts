@@ -21,7 +21,7 @@ const transcriptSchema = z.object({
 });
 
 const englishSchema = z.object({
-  test: z.enum(["ielts", "toefl", "duolingo"]),
+  test: z.enum(["ielts", "toefl", "duolingo", "pearson"]),
   overall: z.number(),
   listening: z.number().nullable(),
   reading: z.number().nullable(),
@@ -56,7 +56,7 @@ const TASKS: Partial<Record<DocType, string>> = {
 - status: "failed" for a failing grade, "withdrawn" for W or similar, "in_progress" when there is no final grade yet, otherwise "completed".
 - average: the overall or cumulative average the transcript states. scale is "percent" when given as a percentage, "gpa4" when given as a GPA out of 4.0. Use null when no overall figure is stated.
 - term: the term or year if shown, otherwise null.${NAME_LINE}`,
-  english_test: `This is an English test report. test is ielts, toefl or duolingo. overall is the overall score.
+  english_test: `This is an English test report. test is ielts, toefl, duolingo or pearson (Pearson PTE Academic). overall is the overall score.
 listening, reading, writing and speaking are the four part scores when the report lists them, otherwise null.
 A Duolingo report gives Literacy, Comprehension, Conversation and Production subscores. Those are different measures, not these four parts, so for Duolingo use null for all four.
 testDate is the test date as YYYY-MM-DD, or null if it is not shown.${NAME_LINE}`,

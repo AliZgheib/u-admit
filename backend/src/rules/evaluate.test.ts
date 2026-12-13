@@ -149,6 +149,26 @@ test("english: with no limit on parts at the minimum, two at 6.0 pass", () => {
   assert.equal(get(e, "english").status, "met");
 });
 
+const pearson = (overall: number): Facts => ({ ...facts, english: [{ test: "pearson", overall, testDate: "2026-05-06" }] });
+
+test("english: Pearson 66 meets the minimum of 65", () => {
+  assert.equal(get(evaluate(DEFAULT_CONFIG, pearson(66), asOf), "english").status, "met");
+});
+
+test("english: Pearson 60 is below 65", () => {
+  const r = get(evaluate(DEFAULT_CONFIG, pearson(60), asOf), "english");
+  assert.equal(r.status, "concern");
+  assert.match(r.notes.join(" "), /Pearson overall 60 is below 65/);
+});
+
+test("english: a program saved before Pearson was added does not accept it", () => {
+  const saved = structuredClone(DEFAULT_CONFIG);
+  Reflect.deleteProperty(saved.english.tests, "pearson");
+  const r = get(evaluate(readConfig(saved), pearson(70), asOf), "english");
+  assert.equal(r.status, "concern");
+  assert.match(r.notes.join(" "), /Pearson is not an accepted test/);
+});
+
 test("settings: a program saved before a setting existed gets the default, which changes nothing", () => {
   const saved = structuredClone(DEFAULT_CONFIG);
   Reflect.deleteProperty(saved.english.tests.ielts, "maxAtMin");

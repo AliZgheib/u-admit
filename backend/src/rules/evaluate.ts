@@ -7,7 +7,7 @@ import {
 import type { Course, EnglishResult, Evaluation, Facts, RuleResult, Status } from "./types.js";
 
 const lc = (s: string) => s.toLowerCase();
-const TEST_NAME = { ielts: "IELTS", toefl: "TOEFL", duolingo: "Duolingo" } as const;
+const TEST_NAME = { ielts: "IELTS", toefl: "TOEFL", duolingo: "Duolingo", pearson: "Pearson" } as const;
 const monthsBetween = (from: Date, to: Date) =>
   (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth()) - (to.getDate() < from.getDate() ? 1 : 0);
 

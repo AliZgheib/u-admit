@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConfirm } from "@/components/Confirm";
 import { json, useApi, useOpenFile } from "@/lib/api";
-import { DOC_LABELS, DOC_TYPES, type Course, type DocType, type DocumentRow, type EnglishResult, type Facts } from "@/lib/types";
+import { DOC_LABELS, DOC_TYPES, TEST_LABELS, type Course, type DocType, type DocumentRow, type EnglishResult, type Facts } from "@/lib/types";
 
 const READABLE: DocType[] = ["transcript", "english_test", "degree_certificate"];
 
@@ -26,7 +26,7 @@ function describe(type: DocType, x: unknown): [string, string][] {
   }
   if (type === "english_test") {
     const e = x as EnglishRead;
-    const rows: [string, string][] = [["Test", e.test === "ielts" ? "IELTS" : e.test === "toefl" ? "TOEFL" : "Duolingo"], ["Overall", String(e.overall)]];
+    const rows: [string, string][] = [["Test", TEST_LABELS[e.test] ?? e.test], ["Overall", String(e.overall)]];
     if (e.listening != null || e.reading != null || e.writing != null || e.speaking != null) {
       rows.push(["Listening", String(e.listening ?? "-")], ["Reading", String(e.reading ?? "-")], ["Writing", String(e.writing ?? "-")], ["Speaking", String(e.speaking ?? "-")]);
     }

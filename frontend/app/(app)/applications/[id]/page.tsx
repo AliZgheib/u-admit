@@ -9,6 +9,8 @@ import {
   summaryText,
   OUTCOMES,
   OUTCOME_LABELS,
+  TEST_KEYS,
+  TEST_LABELS,
   type ApplicationRow,
   type Course,
   type DecisionRow,
@@ -269,7 +271,7 @@ function Page_() {
               {facts.english.length === 0 && <p className="hint">No result entered.</p>}
               {facts.english.map((r, i) => (
                 <div className="row" key={i} style={{ marginBottom: 10 }}>
-                  <div><label>Test</label><select value={r.test} onChange={(e) => setEnglish(i, { test: e.target.value as TestKey })}><option value="ielts">IELTS</option><option value="toefl">TOEFL</option><option value="duolingo">Duolingo</option></select></div>
+                  <div><label>Test</label><select value={r.test} onChange={(e) => setEnglish(i, { test: e.target.value as TestKey })}>{TEST_KEYS.map((k) => <option key={k} value={k}>{TEST_LABELS[k]}</option>)}</select></div>
                   <div><label>Overall</label><input type="number" step="0.5" value={r.overall || ""} onChange={(e) => setEnglish(i, { overall: num(e.target.value) ?? 0 })} /></div>
                   {(["listening", "reading", "writing", "speaking"] as const).map((k) => (
                     <div key={k}><label>{k}</label><input type="number" step="0.5" value={r.bands?.[k] ?? ""} onChange={(e) => setBand(i, k, e.target.value)} /></div>

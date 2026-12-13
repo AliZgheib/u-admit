@@ -12,7 +12,7 @@ export interface Course {
 }
 
 export interface EnglishResult {
-  test: "ielts" | "toefl" | "duolingo";
+  test: "ielts" | "toefl" | "duolingo" | "pearson";
   overall: number;
   bands?: { listening: number; reading: number; writing: number; speaking: number };
   testDate: string; // YYYY-MM-DD

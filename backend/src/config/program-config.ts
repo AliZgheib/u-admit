@@ -87,6 +87,8 @@ export const programConfigSchema = z.object({
       ielts: englishTest,
       toefl: englishTest,
       duolingo: englishTest,
+      // Off for a program saved before Pearson was added, so its results do not change.
+      pearson: englishTest.default({ enabled: false, minOverall: 65, minBand: null, maxAtMin: null }),
     }),
   }),
   letters: z.object({
@@ -169,6 +171,7 @@ export const DEFAULT_CONFIG: ProgramConfig = {
       ielts: { enabled: true, minOverall: 6.5, minBand: 6.0, maxAtMin: 1 }, // "no more than one band score of 6.0"
       toefl: { enabled: true, minOverall: 92, minBand: null, maxAtMin: null },
       duolingo: { enabled: true, minOverall: 120, minBand: null, maxAtMin: null },
+      pearson: { enabled: true, minOverall: 65, minBand: null, maxAtMin: null }, // "Minimum Pearson: 65"
     },
   },
   letters: { minCount: 2 },

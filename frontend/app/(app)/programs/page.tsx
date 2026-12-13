@@ -4,16 +4,11 @@ import { useEffect, useState } from "react";
 import { useConfirm } from "@/components/Confirm";
 import { useMe } from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
-import { DOC_LABELS, DOC_TYPES, type ProgramConfig, type ProgramRow, type Requirement, type TestKey } from "@/lib/types";
+import { DOC_LABELS, DOC_TYPES, TEST_KEYS, TEST_LABELS, type ProgramConfig, type ProgramRow, type Requirement } from "@/lib/types";
 
 
 const num = (v: string): number => (v.trim() === "" || Number.isNaN(Number(v)) ? 0 : Number(v));
 const list = (v: string) => v.split(",").map((s) => s.trim()).filter(Boolean);
-const TESTS: { key: TestKey; label: string }[] = [
-  { key: "ielts", label: "IELTS" },
-  { key: "toefl", label: "TOEFL iBT" },
-  { key: "duolingo", label: "Duolingo" },
-];
 
 function Settings() {
   const api = useApi();
@@ -238,12 +233,12 @@ function Settings() {
             <table>
               <thead><tr><th>Test</th><th>Accepted</th><th>Minimum overall</th><th>Minimum for any single part</th><th>Parts allowed at that minimum</th></tr></thead>
               <tbody>
-                {TESTS.map(({ key, label }) => {
+                {TEST_KEYS.map((key) => {
                   const t = c.english.tests[key];
                   const setT = (patch: Partial<typeof t>) => upd({ english: { ...c.english, tests: { ...c.english.tests, [key]: { ...t, ...patch } } } });
                   return (
                     <tr key={key}>
-                      <td>{label}</td>
+                      <td>{TEST_LABELS[key]}</td>
                       <td><input type="checkbox" checked={t.enabled} onChange={(e) => setT({ enabled: e.target.checked })} /></td>
                       <td><input type="number" step="0.5" value={t.minOverall} onChange={(e) => setT({ minOverall: num(e.target.value) })} /></td>
                       <td><input type="number" step="0.5" value={t.minBand ?? ""} placeholder="no limit" onChange={(e) => setT({ minBand: e.target.value.trim() === "" ? null : num(e.target.value) })} /></td>

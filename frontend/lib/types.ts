@@ -24,7 +24,14 @@ export const DOC_LABELS: Record<DocType, string> = {
 };
 
 export type Requirement = "required" | "optional" | "off";
-export type TestKey = "ielts" | "toefl" | "duolingo";
+export const TEST_KEYS = ["ielts", "toefl", "duolingo", "pearson"] as const;
+export type TestKey = (typeof TEST_KEYS)[number];
+export const TEST_LABELS: Record<TestKey, string> = {
+  ielts: "IELTS",
+  toefl: "TOEFL iBT",
+  duolingo: "Duolingo",
+  pearson: "Pearson (PTE Academic)",
+};
 
 export interface EnglishSetting {
   enabled: boolean;
