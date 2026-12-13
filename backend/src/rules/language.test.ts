@@ -28,11 +28,9 @@ test("french: a program saved before French tests existed asks for no French tes
   const old = structuredClone(DEFAULT_CONFIG) as Record<string, any>;
   delete old.documents.french_test;
   for (const k of ["tef", "tcf", "delf"]) delete old.english.tests[k];
-  for (const k of Object.keys(old.english.tests)) delete old.english.tests[k].maxAgeMonths;
   const c = readConfig(old);
   assert.equal(c.documents.french_test, "off");
   assert.equal(c.english.tests.tef.enabled, false);
-  assert.equal(c.english.tests.ielts.maxAgeMonths, null);
 });
 
 test("french: an English program ignores a French result and shows no French row", () => {
@@ -74,13 +72,6 @@ test("french: a DELF diploma never expires and needs no intake", () => {
 test("french: an expiring French test without an intake asks for it", () => {
   const c = cfgWith(french);
   assert.equal(row(c, withResults([{ test: "tcf", overall: 5, testDate: "2026-08-01" }], { intake: undefined }), "french")?.status, "unclear");
-});
-
-test("french: a limit set for one test replaces the program-wide limit", () => {
-  const set = (months: number | null) => cfgWith((x) => { x.english.validAtTermStart = false; x.english.tests.ielts.maxAgeMonths = months; });
-  const old: EnglishResult = { ...ielts, testDate: "2026-01-01" };
-  assert.equal(row(set(6), withResults([old]), "english")?.status, "concern");
-  assert.equal(row(set(null), withResults([old]), "english")?.status, "met");
 });
 
 test("french: a program that asks for both judges each language on its own results", () => {

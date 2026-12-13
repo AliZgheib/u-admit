@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useConfirm } from "@/components/Confirm";
 import { useMe } from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
-import { CEFR_LEVELS, DOC_LABELS, DOC_TYPES, TEST_INFO, TEST_KEYS, TEST_LABELS, type Language, type ProgramConfig, type ProgramRow, type Requirement } from "@/lib/types";
+import { CEFR_LEVELS, DOC_LABELS, DOC_TYPES, TEST_INFO, TEST_KEYS, TEST_LABELS, type DocType, type Language, type ProgramConfig, type ProgramRow, type Requirement } from "@/lib/types";
 
 
 const num = (v: string): number => (v.trim() === "" || Number.isNaN(Number(v)) ? 0 : Number(v));
@@ -31,7 +31,7 @@ function ListField({ value, onChange, rows }: { value: string[]; onChange: (v: s
 function TestsTable({ c, upd, language }: { c: ProgramConfig; upd: (patch: Partial<ProgramConfig>) => void; language: Language }) {
   return (
     <table>
-      <thead><tr><th>Test</th><th>Accepted</th><th>Minimum overall</th><th>Minimum for any single part</th><th>Parts allowed at that minimum</th><th>Result valid for (months)</th></tr></thead>
+      <thead><tr><th>Test</th><th>Accepted (one passing test is enough)</th><th>Minimum overall</th><th>Minimum for any single part</th><th>Parts allowed at that minimum</th></tr></thead>
       <tbody>
         {TEST_KEYS.filter((k) => TEST_INFO[k].language === language).map((key) => {
           const t = c.english.tests[key];
@@ -50,7 +50,6 @@ function TestsTable({ c, upd, language }: { c: ProgramConfig; upd: (patch: Parti
               <td>{cefr ? level(t.minOverall, "", (n) => setT({ minOverall: n ?? 1 })) : <input type="number" step="0.5" value={t.minOverall} onChange={(e) => setT({ minOverall: num(e.target.value) })} />}</td>
               <td>{cefr ? level(t.minBand, "no limit", (n) => setT({ minBand: n })) : <input type="number" step="0.5" value={t.minBand ?? ""} placeholder="no limit" onChange={(e) => setT({ minBand: e.target.value.trim() === "" ? null : num(e.target.value) })} />}</td>
               <td><input type="number" min={0} max={4} value={t.maxAtMin ?? ""} placeholder="no limit" onChange={(e) => setT({ maxAtMin: e.target.value.trim() === "" ? null : num(e.target.value) })} /></td>
-              <td>{TEST_INFO[key].neverExpires ? <span className="hint">never expires</span> : <input type="number" min={1} value={t.maxAgeMonths ?? ""} placeholder="program limit" onChange={(e) => setT({ maxAgeMonths: e.target.value.trim() === "" ? null : num(e.target.value) })} />}</td>
             </tr>
           );
         })}
@@ -186,62 +185,46 @@ function Settings() {
 
   const c = cfg;
   const upd = (patch: Partial<ProgramConfig>) => setCfg({ ...c, ...patch });
-
-  return (
+  // Shared by the English and French tests: shown under the English test, or under the French test when English is not asked for.
+  const ageBlock = (
     <>
-      <p style={{ margin: 0 }}><a href="#" onClick={(e) => { e.preventDefault(); back(); }}>&larr; All programs</a></p>
-      <h1>{c.programName}</h1>
-      <p className="sub">What the program asks for. Version {row.version}. {isAdmin ? "Changes apply to new evaluations." : "Only an admin can change these."}</p>
-      {msg && <div className={`msg ${msg.kind}`}>{msg.text}</div>}
-      <fieldset disabled={!isAdmin || busy} style={{ border: 0, padding: 0, margin: 0 }}>
-        <div className="panel">
-          <header><h2>Program</h2></header>
-          <div className="body"><label>Name</label><input value={c.programName} onChange={(e) => upd({ programName: e.target.value })} /></div>
-        </div>
+            <div className="field" style={{ maxWidth: 260 }}><label>Oldest accepted result (months)</label>
+              <input type="number" value={c.english.maxAgeMonths} onChange={(e) => upd({ english: { ...c.english, maxAgeMonths: num(e.target.value) } })} /></div>
+            <label className="inline"><input type="checkbox" checked={c.english.validAtTermStart} onChange={(e) => upd({ english: { ...c.english, validAtTermStart: e.target.checked } })} /> The result must still be valid when the applicant&apos;s term starts</label>
+            {c.english.validAtTermStart && (
+              <div className="row" style={{ margin: "10px 0 0" }}>
+                {(["winter", "summer", "fall"] as const).map((t) => (
+                  <div key={t}><label>{t[0].toUpperCase() + t.slice(1)} term starts in month (1 to 12)</label>
+                    <input type="number" min={1} max={12} value={c.termStartMonth[t]} onChange={(e) => upd({ termStartMonth: { ...c.termStartMonth, [t]: num(e.target.value) } })} /></div>
+                ))}
+              </div>
+            )}
+            <p className="hint">A test can have its own limit in the tables below. The limit here is used when it does not.</p>
+    </>
+  );
 
-        <div className="panel">
-          <header><h2>Documents</h2></header>
-          <div className="body grid2">
-            {DOC_TYPES.map((t) => (
-              <div key={t}><label>{DOC_LABELS[t]}</label>
-                <select value={c.documents[t]} onChange={(e) => upd({ documents: { ...c.documents, [t]: e.target.value as Requirement } })}>
-                  <option value="required">Required</option><option value="optional">Optional</option><option value="off">Not asked for</option>
-                </select></div>
-            ))}
-            <p className="hint" style={{ gridColumn: "1 / -1", margin: 0 }}>The settings for a document appear below when it is required or optional. A document that is not asked for is not checked and does not appear in the results. An optional document is checked only when the applicant provides it.</p>
-          </div>
-        </div>
-
-        {c.documents.statement !== "off" && (
-        <div className="panel">
-          <header><h2>Statement of interest</h2></header>
-          <div className="body">
+  // What each document asks for, shown under the document when it is required or optional.
+  const details: Partial<Record<DocType, ReactNode>> = {
+    statement: (
+      <>
             <div className="field" style={{ maxWidth: 260 }}><label>Minimum words (0 for no minimum)</label><input type="number" value={c.statement.minWords} onChange={(e) => upd({ statement: { minWords: num(e.target.value) } })} /></div>
-          </div>
-        </div>
-        )}
-
-        {(c.documents.transcript !== "off" || c.documents.degree_certificate !== "off") && (
-        <div className="panel">
-          <header><h2>Academic record</h2></header>
-          <div className="body">
-            <div className="row">
-              {c.documents.degree_certificate !== "off" && <div><label>Minimum degree length (years)</label><input type="number" value={c.degree.minYears} onChange={(e) => upd({ degree: { ...c.degree, minYears: num(e.target.value) } })} /></div>}
-              {c.documents.transcript !== "off" && <><div><label>Minimum average (%)</label><input type="number" value={c.average.minPercent} onChange={(e) => upd({ average: { ...c.average, minPercent: num(e.target.value) } })} /></div>
-              <div><label>Same minimum as a GPA out of 4.0</label><input type="number" step="0.1" value={c.average.minGpa4} onChange={(e) => upd({ average: { ...c.average, minGpa4: num(e.target.value) } })} /></div>
-              <div><label>Or this average over the last three years (%)</label><input type="number" value={c.average.lastThreeYearsPercent ?? ""} placeholder="not offered" onChange={(e) => upd({ average: { ...c.average, lastThreeYearsPercent: e.target.value.trim() === "" ? null : num(e.target.value) } })} /></div></>}
-            </div>
-            {c.documents.degree_certificate !== "off" && <div className="field" style={{ marginTop: 12 }}><label>Accepted fields of study (comma separated)</label>
+      </>
+    ),
+    degree_certificate: (
+      <>
+        <div className="row">              <div><label>Minimum degree length (years)</label><input type="number" value={c.degree.minYears} onChange={(e) => upd({ degree: { ...c.degree, minYears: num(e.target.value) } })} /></div></div>
+        <div className="field" style={{ marginTop: 12 }}><label>Accepted fields of study (comma separated)</label>
               <ListField rows={2} value={c.degree.relatedFields} onChange={(v) => upd({ degree: { ...c.degree, relatedFields: v } })} />
-              <p className="hint">The field on the degree must contain one of these phrases.</p></div>}
-          </div>
-        </div>
-        )}
-
-        {c.documents.transcript !== "off" && (
-        <div className="panel">
-          <header><h2>Grades in the main subject</h2></header>
-          <div className="body">
+              <p className="hint">The field on the degree must contain one of these phrases.</p></div>
+      </>
+    ),
+    transcript: (
+      <>
+        <h3 className="sub-h">Average</h3>
+        <div className="row"><><div><label>Minimum average (%)</label><input type="number" value={c.average.minPercent} onChange={(e) => upd({ average: { ...c.average, minPercent: num(e.target.value) } })} /></div>
+              <div><label>Same minimum as a GPA out of 4.0</label><input type="number" step="0.1" value={c.average.minGpa4} onChange={(e) => upd({ average: { ...c.average, minGpa4: num(e.target.value) } })} /></div>
+              <div><label>Or this average over the last three years (%)</label><input type="number" value={c.average.lastThreeYearsPercent ?? ""} placeholder="not offered" onChange={(e) => upd({ average: { ...c.average, lastThreeYearsPercent: e.target.value.trim() === "" ? null : num(e.target.value) } })} /></div></></div>
+        <h3 className="sub-h">Grades in the main subject</h3>
             <div className="row">
               <div><label>Grade threshold (%)</label><input type="number" value={c.csGrades.threshold} onChange={(e) => upd({ csGrades: { ...c.csGrades, threshold: num(e.target.value) } })} /></div>
               <div><label>Grades allowed below it</label><input type="number" value={c.csGrades.maxBelow} onChange={(e) => upd({ csGrades: { ...c.csGrades, maxBelow: num(e.target.value) } })} /></div>
@@ -253,15 +236,8 @@ function Settings() {
             <div className="field" style={{ marginTop: 12 }}><label>Course code prefixes for the main subject (comma separated)</label>
               <ListField value={c.csGrades.csCodePrefixes} onChange={(v) => upd({ csGrades: { ...c.csGrades, csCodePrefixes: v } })} />
               <p className="hint">A course counts as the main subject if its code starts with one of these.</p></div>
-          </div>
-        </div>
-        )}
-
-        {c.documents.transcript !== "off" && (
-        <div className="panel">
-          <header><h2>Core courses</h2>
-            <button className="btn small" onClick={() => upd({ coreCourses: { ...c.coreCourses, categories: [...c.coreCourses.categories, { id: `custom_${Date.now()}`, label: "New course", keywords: ["keyword"] }] } })}>Add category</button></header>
-          <div className="body">
+        <h3 className="sub-h">Core courses</h3>
+        <div style={{ marginBottom: 10 }}><button className="btn small" onClick={() => upd({ coreCourses: { ...c.coreCourses, categories: [...c.coreCourses.categories, { id: `custom_${Date.now()}`, label: "New course", keywords: ["keyword"] }] } })}>Add category</button></div>
             <div className="row" style={{ marginBottom: 12 }}>
               <div><label>Minimum grade (%)</label><input type="number" value={c.coreCourses.minPercent} onChange={(e) => upd({ coreCourses: { ...c.coreCourses, minPercent: num(e.target.value) } })} /></div>
               <div><label>Categories that may have no matching course</label><input type="number" value={c.coreCourses.maxMissing} onChange={(e) => upd({ coreCourses: { ...c.coreCourses, maxMissing: num(e.target.value) } })} /></div>
@@ -281,36 +257,12 @@ function Settings() {
                 })}
               </tbody>
             </table>
-          </div>
-        </div>
-        )}
-
-        {(c.documents.english_test !== "off" || c.documents.french_test !== "off") && (
-        <div className="panel">
-          <header><h2>How old a test result may be</h2></header>
-          <div className="body">
-            <div className="field" style={{ maxWidth: 260 }}><label>Oldest accepted result (months)</label>
-              <input type="number" value={c.english.maxAgeMonths} onChange={(e) => upd({ english: { ...c.english, maxAgeMonths: num(e.target.value) } })} /></div>
-            <label className="inline"><input type="checkbox" checked={c.english.validAtTermStart} onChange={(e) => upd({ english: { ...c.english, validAtTermStart: e.target.checked } })} /> The result must still be valid when the applicant&apos;s term starts</label>
-            {c.english.validAtTermStart && (
-              <div className="row" style={{ margin: "10px 0 0" }}>
-                {(["winter", "summer", "fall"] as const).map((t) => (
-                  <div key={t}><label>{t[0].toUpperCase() + t.slice(1)} term starts in month (1 to 12)</label>
-                    <input type="number" min={1} max={12} value={c.termStartMonth[t]} onChange={(e) => upd({ termStartMonth: { ...c.termStartMonth, [t]: num(e.target.value) } })} /></div>
-                ))}
-              </div>
-            )}
-            <p className="hint">A test can have its own limit in the tables below. The limit here is used when it does not.</p>
-          </div>
-        </div>
-        )}
-
-        {c.documents.english_test !== "off" && (
-        <div className="panel">
-          <header><h2>English tests</h2></header>
-          <div className="body">
+      </>
+    ),
+    english_test: (
+      <>
+        <h3 className="sub-h">Accepted tests</h3>
             <TestsTable c={c} upd={upd} language="english" />
-            <p className="hint">An applicant meets the requirement if any accepted test passes.</p>
             <div className="field" style={{ marginTop: 12 }}><label>No test needed after a recent degree from these countries (comma separated)</label>
               <ListField rows={3} value={c.english.exemption.countries} onChange={(v) => upd({ english: { ...c.english, exemption: { ...c.english.exemption, countries: v } } })} /></div>
             <div className="field"><label>Only if the degree was taught in English (comma separated)</label>
@@ -318,28 +270,52 @@ function Settings() {
             <div className="field" style={{ maxWidth: 260 }}><label>Degree awarded within (years)</label>
               <input type="number" min={1} max={10} value={c.english.exemption.withinYears} onChange={(e) => upd({ english: { ...c.english, exemption: { ...c.english.exemption, withinYears: num(e.target.value) } } })} /></div>
             <p className="hint">Leave both lists empty for no exemption. Names are compared without case or punctuation.</p>
-          </div>
-        </div>
-        )}
-
-        {c.documents.french_test !== "off" && (
-        <div className="panel">
-          <header><h2>French tests</h2></header>
-          <div className="body">
+        <h3 className="sub-h">How old a result may be</h3>
+        {ageBlock}
+      </>
+    ),
+    french_test: (
+      <>
+        <h3 className="sub-h">Accepted tests</h3>
             <TestsTable c={c} upd={upd} language="french" />
-            <p className="hint">Levels follow the European scale (A1 to C2). An applicant meets the requirement if any accepted test passes.</p>
-          </div>
-        </div>
-        )}
-
-        {c.documents.reference_letter !== "off" && (
-        <div className="panel">
-          <header><h2>Reference letters</h2></header>
-          <div className="body row">
+            <p className="hint">Levels follow the European scale (A1 to C2). A DELF or DALF diploma never expires, so its date is not checked.</p>
+        {c.documents.english_test === "off" && <><h3 className="sub-h">How old a result may be</h3>{ageBlock}</>}
+      </>
+    ),
+    reference_letter: (
+      <>
             <div><label>Minimum reference letters</label><input type="number" value={c.letters.minCount} onChange={(e) => upd({ letters: { ...c.letters, minCount: num(e.target.value) } })} /></div>
+      </>
+    ),
+  };
+
+  return (
+    <>
+      <p style={{ margin: 0 }}><a href="#" onClick={(e) => { e.preventDefault(); back(); }}>&larr; All programs</a></p>
+      <h1>{c.programName}</h1>
+      <p className="sub">What the program asks for. Version {row.version}. {isAdmin ? "Changes apply to new evaluations." : "Only an admin can change these."}</p>
+      {msg && <div className={`msg ${msg.kind}`}>{msg.text}</div>}
+      <fieldset disabled={!isAdmin || busy} style={{ border: 0, padding: 0, margin: 0 }}>
+        <div className="panel">
+          <header><h2>Program</h2></header>
+          <div className="body"><label>Name</label><input value={c.programName} onChange={(e) => upd({ programName: e.target.value })} /></div>
+        </div>
+
+        <div className="panel">
+          <header><h2>Documents</h2></header>
+          <div className="body">
+            <p className="hint" style={{ margin: "0 0 14px" }}>Set each document. A document that is required or optional shows its settings under it. A document that is not asked for is not checked and does not appear in the results. An optional document is checked only when the applicant provides it.</p>
+            {DOC_TYPES.map((t) => (
+              <div className="doc-setting" key={t}>
+                <div className="doc-head"><label htmlFor={`req-${t}`}>{DOC_LABELS[t]}</label>
+                  <select id={`req-${t}`} value={c.documents[t]} onChange={(e) => upd({ documents: { ...c.documents, [t]: e.target.value as Requirement } })}>
+                    <option value="required">Required</option><option value="optional">Optional</option><option value="off">Not asked for</option>
+                  </select></div>
+                {c.documents[t] !== "off" && details[t] && <div className="doc-details">{details[t]}</div>}
+              </div>
+            ))}
           </div>
         </div>
-        )}
       </fieldset>
       {isAdmin && <button className="btn primary" disabled={busy} onClick={save}>Save settings</button>}
     </>

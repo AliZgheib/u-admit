@@ -49,7 +49,6 @@ export interface EnglishSetting {
   minOverall: number;
   minBand: number | null;
   maxAtMin: number | null; // how many parts may sit exactly at minBand; null = no limit
-  maxAgeMonths: number | null; // null = the program-wide limit
 }
 
 export interface ProgramConfig {

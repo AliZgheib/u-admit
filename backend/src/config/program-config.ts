@@ -52,8 +52,6 @@ const englishTest = z.object({
   minBand: z.number().min(0).nullable(),
   // How many parts may sit exactly at that lowest score. null = no limit.
   maxAtMin: z.number().int().min(0).max(4).nullable().default(null),
-  // How old a result may be for this test. null = the program-wide limit below.
-  maxAgeMonths: z.number().int().min(1).nullable().default(null),
 });
 
 export const programConfigSchema = z.object({
@@ -122,11 +120,11 @@ export const programConfigSchema = z.object({
       toefl: englishTest,
       duolingo: englishTest,
       // Off for a program saved before Pearson was added, so its results do not change.
-      pearson: englishTest.default({ enabled: false, minOverall: 65, minBand: null, maxAtMin: null, maxAgeMonths: null }),
+      pearson: englishTest.default({ enabled: false, minOverall: 65, minBand: null, maxAtMin: null }),
       // French tests, used only when a program asks for the French test document. Levels are CEFR positions (4 = B2).
-      tef: englishTest.default({ enabled: false, minOverall: 4, minBand: null, maxAtMin: null, maxAgeMonths: null }),
-      tcf: englishTest.default({ enabled: false, minOverall: 4, minBand: null, maxAtMin: null, maxAgeMonths: null }),
-      delf: englishTest.default({ enabled: false, minOverall: 4, minBand: null, maxAtMin: null, maxAgeMonths: null }),
+      tef: englishTest.default({ enabled: false, minOverall: 4, minBand: null, maxAtMin: null }),
+      tcf: englishTest.default({ enabled: false, minOverall: 4, minBand: null, maxAtMin: null }),
+      delf: englishTest.default({ enabled: false, minOverall: 4, minBand: null, maxAtMin: null }),
     }),
   }),
   letters: z.object({
@@ -230,13 +228,13 @@ export const DEFAULT_CONFIG: ProgramConfig = {
       withinYears: 2,
     },
     tests: {
-      ielts: { enabled: true, minOverall: 6.5, minBand: 6.0, maxAtMin: 1, maxAgeMonths: null }, // "no more than one band score of 6.0"
-      toefl: { enabled: true, minOverall: 92, minBand: 23, maxAtMin: null, maxAgeMonths: null }, // "a minimum of 23 in each band"
-      duolingo: { enabled: true, minOverall: 120, minBand: null, maxAtMin: null, maxAgeMonths: null },
-      pearson: { enabled: true, minOverall: 65, minBand: null, maxAtMin: null, maxAgeMonths: null }, // "Minimum Pearson: 65"
-      tef: { enabled: false, minOverall: 4, minBand: null, maxAtMin: null, maxAgeMonths: null },
-      tcf: { enabled: false, minOverall: 4, minBand: null, maxAtMin: null, maxAgeMonths: null },
-      delf: { enabled: false, minOverall: 4, minBand: null, maxAtMin: null, maxAgeMonths: null },
+      ielts: { enabled: true, minOverall: 6.5, minBand: 6.0, maxAtMin: 1 }, // "no more than one band score of 6.0"
+      toefl: { enabled: true, minOverall: 92, minBand: 23, maxAtMin: null }, // "a minimum of 23 in each band"
+      duolingo: { enabled: true, minOverall: 120, minBand: null, maxAtMin: null },
+      pearson: { enabled: true, minOverall: 65, minBand: null, maxAtMin: null }, // "Minimum Pearson: 65"
+      tef: { enabled: false, minOverall: 4, minBand: null, maxAtMin: null },
+      tcf: { enabled: false, minOverall: 4, minBand: null, maxAtMin: null },
+      delf: { enabled: false, minOverall: 4, minBand: null, maxAtMin: null },
     },
   },
   letters: { minCount: 2 },

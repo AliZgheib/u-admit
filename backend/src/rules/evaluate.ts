@@ -264,7 +264,7 @@ function languageRule(cfg: ProgramConfig, facts: Facts, asOf: Date, ex: Exemptio
       continue;
     }
     // A diploma such as DELF or DALF never expires, so its date is not checked.
-    const limit = s.maxAgeMonths ?? cfg.english.maxAgeMonths;
+    const limit = cfg.english.maxAgeMonths;
     const age = monthsBetween(new Date(r.testDate), termStart ?? asOf);
     if (!TEST_INFO[r.test].neverExpires && age > limit) {
       notes.push(termStart

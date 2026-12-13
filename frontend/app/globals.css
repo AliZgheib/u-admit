@@ -334,3 +334,13 @@ a.stat:hover { background: #f3f5f8; text-decoration: none; }
 .spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #c9d6ec; border-top-color: var(--blue); animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; border-top-color: #c9d6ec; } }
+
+/* Programs page: each document with its settings under it */
+.doc-setting { border-top: 1px solid var(--line-soft); padding: 14px 0; }
+.doc-setting:first-of-type { border-top: 0; padding-top: 0; }
+.doc-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.doc-head label { margin: 0; font-size: 15px; font-weight: 600; color: var(--ink); }
+.doc-head select { width: auto; min-width: 170px; }
+.doc-details { margin-top: 12px; padding: 14px 16px; background: #f7f9fc; border: 1px solid var(--line-soft); border-radius: var(--radius); overflow-x: auto; }
+.sub-h { font-size: 14px; font-weight: 650; margin: 18px 0 8px; }
+.sub-h:first-child { margin-top: 0; }
