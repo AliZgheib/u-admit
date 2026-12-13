@@ -19,7 +19,7 @@ const ids = (c: ProgramConfig, f: Facts) => evaluate(c, f, asOf).results.map((r)
 const CONTENT: [DocType, string[]][] = [
   ["statement", ["statement"]],
   ["degree_certificate", ["degree"]],
-  ["transcript", ["average", "cs_grades", "backlogs", "core_courses"]],
+  ["transcript", ["average", "main_subject_grades", "failed_courses", "required_subjects"]],
   ["english_test", ["english"]],
   ["reference_letter", ["letters"]],
 ];

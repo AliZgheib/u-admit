@@ -128,63 +128,63 @@ function pickAttempts(courses: Course[], policy: "latest" | "best" | "all"): Cou
   );
 }
 
-function csGradesRule(cfg: ProgramConfig, facts: Facts): RuleResult {
-  const g = cfg.csGrades;
-  const rule = `At most ${g.maxBelow} grades below ${g.threshold}% in the main subject (${g.retakePolicy} attempt counts)`;
+function mainSubjectGradesRule(cfg: ProgramConfig, facts: Facts): RuleResult {
+  const g = cfg.mainSubject;
+  const rule = `At most ${g.maxLowGrades} grades below ${g.lowGradeBelow}% in the main subject (${g.retakePolicy} attempt counts)`;
   const courses = facts.transcript?.courses;
-  if (!courses) return result({ id: "cs_grades", label: "Subject grades", rule, status: "missing", value: "no courses found" });
-  const prefixes = g.csCodePrefixes.map(lc);
+  if (!courses) return result({ id: "main_subject_grades", label: "Main subject grades", rule, status: "missing", value: "no courses found" });
+  const prefixes = g.codePrefixes.map(lc);
   const cs = courses.filter((c) => prefixes.some((p) => lc(c.code).startsWith(p)));
   const counted = pickAttempts(cs, g.retakePolicy);
-  if (!counted.length) return result({ id: "cs_grades", label: "Subject grades", rule, status: "missing", value: "no grades found in the main subject" });
-  const below = counted.filter((c) => (c.percent ?? 0) < g.threshold);
+  if (!counted.length) return result({ id: "main_subject_grades", label: "Main subject grades", rule, status: "missing", value: "no grades found in the main subject" });
+  const below = counted.filter((c) => (c.percent ?? 0) < g.lowGradeBelow);
   return result({
-    id: "cs_grades",
-    label: "Subject grades",
+    id: "main_subject_grades",
+    label: "Main subject grades",
     rule,
-    status: below.length <= g.maxBelow ? "met" : "concern",
-    value: `${below.length} of ${counted.length} below ${g.threshold}%`,
+    status: below.length <= g.maxLowGrades ? "met" : "concern",
+    value: `${below.length} of ${counted.length} below ${g.lowGradeBelow}%`,
     notes: below.map((c) => `${c.code} ${c.title}: ${c.percent}%`),
   });
 }
 
-// ---------- backlogs ----------
+// ---------- failed courses ----------
 // A backlog is a failed course that was not passed later. The page says "computer science core
 // courses" without saying which are core, so every main-subject course counts and the reviewer confirms.
-function backlogsRule(cfg: ProgramConfig, facts: Facts): RuleResult[] {
-  const max = cfg.backlogs.maxAllowed;
+function failedCoursesRule(cfg: ProgramConfig, facts: Facts): RuleResult[] {
+  const max = cfg.failedCourses.maxAllowed;
   if (max === null) return [];
   const rule = `At most ${max} failed main-subject course${max === 1 ? "" : "s"} not passed later`;
   const courses = facts.transcript?.courses;
-  if (!courses) return [result({ id: "backlogs", label: "Backlogs", rule, status: "missing", value: "no courses found" })];
-  const prefixes = cfg.csGrades.csCodePrefixes.map(lc);
+  if (!courses) return [result({ id: "failed_courses", label: "Backlogs", rule, status: "missing", value: "no courses found" })];
+  const prefixes = cfg.mainSubject.codePrefixes.map(lc);
   // The last graded attempt of each course decides. Withdrawn or in-progress attempts do not clear a fail.
   const last = new Map<string, Course>();
   for (const c of courses) {
     if ((c.status === "completed" || c.status === "failed") && prefixes.some((p) => lc(c.code).startsWith(p))) last.set(c.code, c);
   }
-  const backlogs = [...last.values()].filter((c) => c.status === "failed");
+  const failed = [...last.values()].filter((c) => c.status === "failed");
   return [result({
-    id: "backlogs",
+    id: "failed_courses",
     label: "Backlogs",
     rule,
-    status: backlogs.length <= max ? "met" : "concern",
-    value: `${backlogs.length} not passed later`,
-    notes: backlogs.map((c) => `${c.code} ${c.title}${c.percent === null ? "" : `: ${c.percent}%`}`),
+    status: failed.length <= max ? "met" : "concern",
+    value: `${failed.length} not passed later`,
+    notes: failed.map((c) => `${c.code} ${c.title}${c.percent === null ? "" : `: ${c.percent}%`}`),
   })];
 }
 
 // ---------- core courses ----------
-function coreCoursesRule(cfg: ProgramConfig, facts: Facts): RuleResult {
-  const c = cfg.coreCourses;
-  const rule = `Core courses with at least ${c.minPercent}%, at most ${c.maxMissing} not taken`;
+function requiredSubjectsRule(cfg: ProgramConfig, facts: Facts): RuleResult {
+  const c = cfg.requiredSubjects;
+  const rule = `Required subjects with at least ${c.minPercent}%, at most ${c.maxMissing} not taken`;
   const courses = facts.transcript?.courses;
-  if (!courses) return result({ id: "core_courses", label: "Core courses", rule, status: "missing", value: "no courses found" });
+  if (!courses) return result({ id: "required_subjects", label: "Required subjects", rule, status: "missing", value: "no courses found" });
   const graded = pickAttempts(courses, "latest");
   const missing: string[] = [];
   const low: string[] = [];
   let found = 0;
-  for (const cat of c.categories) {
+  for (const cat of c.subjects) {
     const hit = [...graded].reverse().find((x) => cat.keywords.some((k) => lc(x.title).includes(lc(k))));
     if (!hit) {
       missing.push(cat.label);
@@ -199,11 +199,11 @@ function coreCoursesRule(cfg: ProgramConfig, facts: Facts): RuleResult {
     ...low.map((l) => `Below minimum: ${l}`),
   ];
   return result({
-    id: "core_courses",
-    label: "Core courses",
+    id: "required_subjects",
+    label: "Required subjects",
     rule,
     status: ok ? "met" : "concern",
-    value: `${found} of ${c.categories.length} found`,
+    value: `${found} of ${c.subjects.length} found`,
     notes,
   });
 }
@@ -215,7 +215,7 @@ type Exemption = { status: "exempt" | "confirm_language" | "no_date" | "too_old"
 const countryKey = (s: string) => lc(s).replace(/&/g, " and ").replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim();
 
 function englishExemption(cfg: ProgramConfig, facts: Facts, asOf: Date): Exemption {
-  const ex = cfg.english.exemption;
+  const ex = cfg.languageTests.exemption;
   const d = facts.degree;
   if (!d?.country) return null;
   const key = countryKey(d.country);
@@ -238,17 +238,17 @@ function languageRule(cfg: ProgramConfig, facts: Facts, asOf: Date, ex: Exemptio
   const label = LANGUAGE_LABEL[lang];
   const results = facts.english.filter((r) => TEST_INFO[r.test].language === lang);
   // A test counts only if it is switched on.
-  const accepted = (t: keyof typeof cfg.english.tests) => cfg.english.tests[t].enabled;
-  const enabled = (Object.keys(cfg.english.tests) as (keyof typeof cfg.english.tests)[]).filter((t) => TEST_INFO[t].language === lang && accepted(t));
-  const exempts = !!ex && cfg.english.exemption.countries.length + cfg.english.exemption.countriesIfTaughtInEnglish.length > 0;
+  const accepted = (t: keyof typeof cfg.languageTests.tests) => cfg.languageTests.tests[t].enabled;
+  const enabled = (Object.keys(cfg.languageTests.tests) as (keyof typeof cfg.languageTests.tests)[]).filter((t) => TEST_INFO[t].language === lang && accepted(t));
+  const exempts = !!ex && cfg.languageTests.exemption.countries.length + cfg.languageTests.exemption.countriesIfTaughtInEnglish.length > 0;
   const rule = enabled
     .map((t) => {
-      const s = cfg.english.tests[t];
+      const s = cfg.languageTests.tests[t];
       return `${TEST_NAME[t]} ${fmt(t, s.minOverall)}`;
     })
     .join(" or ") +
-    (cfg.english.validAtTermStart ? ", still valid when the term starts" : "") +
-    (exempts ? `; no test after a degree from a listed country in the last ${cfg.english.exemption.withinYears} years` : "");
+    (cfg.languageTests.validAtTermStart ? ", still valid when the term starts" : "") +
+    (exempts ? `; no test after a degree from a listed country in the last ${cfg.languageTests.exemption.withinYears} years` : "");
   if (ex?.status === "exempt") return result({ id, label, rule, status: "met", value: `No test needed: ${ex.text}` });
   // A listed country with no date, or one that needs the language confirmed, is for the reviewer to settle.
   const pending = ex && ex.status !== "too_old" ? ex.text : null;
@@ -257,20 +257,20 @@ function languageRule(cfg: ProgramConfig, facts: Facts, asOf: Date, ex: Exemptio
   }
   // A result must still be valid on the first day of the applicant's term, not only today.
   const intake = parseIntake(facts.intake);
-  const termStart = cfg.english.validAtTermStart && intake
+  const termStart = cfg.languageTests.validAtTermStart && intake
     ? new Date(intake.year, cfg.termStartMonth[intake.term.toLowerCase() as keyof ProgramConfig["termStartMonth"]] - 1, 1)
     : null;
   const notes: string[] = [];
   let met: EnglishResult | undefined;
   let safePass = false; // a passing result that never expires, so the term start does not matter
   for (const r of results) {
-    const s = cfg.english.tests[r.test];
+    const s = cfg.languageTests.tests[r.test];
     if (!accepted(r.test)) {
       notes.push(`${TEST_NAME[r.test]} is not an accepted test.`);
       continue;
     }
     // A diploma such as DELF or DALF never expires, so its date is not checked.
-    const limit = cfg.english.maxAgeMonths;
+    const limit = cfg.languageTests.maxAgeMonths;
     const age = monthsBetween(new Date(r.testDate), termStart ?? asOf);
     if (!TEST_INFO[r.test].neverExpires && age > limit) {
       notes.push(termStart
@@ -301,7 +301,7 @@ function languageRule(cfg: ProgramConfig, facts: Facts, asOf: Date, ex: Exemptio
   }
   const value = results.map((r) => `${TEST_NAME[r.test]} ${fmt(r.test, r.overall)}`).join(", ");
   // Passing today is not enough when the program checks the term start and the intake is unknown.
-  if (met && cfg.english.validAtTermStart && !termStart && !safePass) {
+  if (met && cfg.languageTests.validAtTermStart && !termStart && !safePass) {
     notes.push("Set the intake to check that the result is still valid when the term starts.");
     return result({ id, label, rule, status: "unclear", value, notes });
   }
@@ -367,8 +367,8 @@ export function evaluate(cfg: ProgramConfig, facts: Facts, asOf: Date = new Date
     // A transcript check that is not set up (no minimum average, no main-subject prefixes, no core courses) is left out.
     ...when(asked("transcript", !!facts.transcript), [
       ...(cfg.average.minPercent > 0 || cfg.average.minGpa4 > 0 ? [averageRule(cfg, facts)] : []),
-      ...(cfg.csGrades.csCodePrefixes.length > 0 ? [csGradesRule(cfg, facts), ...backlogsRule(cfg, facts)] : []),
-      ...(cfg.coreCourses.categories.length > 0 ? [coreCoursesRule(cfg, facts)] : []),
+      ...(cfg.mainSubject.codePrefixes.length > 0 ? [mainSubjectGradesRule(cfg, facts), ...failedCoursesRule(cfg, facts)] : []),
+      ...(cfg.requiredSubjects.subjects.length > 0 ? [requiredSubjectsRule(cfg, facts)] : []),
     ]),
     // The country exemption is for the English test only.
     ...when(asked("english_test", gave("english")), [languageRule(cfg, facts, asOf, exemption, "english")]),

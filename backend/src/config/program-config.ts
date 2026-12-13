@@ -80,21 +80,24 @@ export const programConfigSchema = z.object({
     // A second route: at least this average (%) over the last three years. null = not offered.
     lastThreeYearsPercent: z.number().min(0).max(100).nullable().default(null),
   }),
-  csGrades: z.object({
-    threshold: z.number().min(0).max(100),
-    // How many grades in the main subject below the threshold are allowed.
-    maxBelow: z.number().int().min(0),
-    csCodePrefixes: z.array(z.string().min(1)),
+  // Courses in the main subject: those whose code starts with one of the prefixes.
+  mainSubject: z.object({
+    // A grade below this (%) is a low grade.
+    lowGradeBelow: z.number().min(0).max(100),
+    // How many low grades in the main subject are allowed.
+    maxLowGrades: z.number().int().min(0),
+    codePrefixes: z.array(z.string().min(1)),
     // Which attempt counts when a course was taken more than once.
     retakePolicy: z.enum(["latest", "best", "all"]),
   }),
-  // A backlog is a failed main-subject course that was not passed later. null = not checked.
-  backlogs: z.object({ maxAllowed: z.number().int().min(0).nullable() }).default({ maxAllowed: null }),
-  coreCourses: z.object({
+  // A failed main-subject course that was not passed on a later attempt. null = not checked.
+  failedCourses: z.object({ maxAllowed: z.number().int().min(0).nullable() }).default({ maxAllowed: null }),
+  // Subjects the applicant is expected to have studied, found by words in course titles.
+  requiredSubjects: z.object({
     minPercent: z.number().min(0).max(100),
-    // How many categories may have no matching course.
+    // How many subjects may have no matching course.
     maxMissing: z.number().int().min(0),
-    categories: z.array(
+    subjects: z.array(
       z.object({
         id: z.string().min(1),
         label: z.string().min(1),
@@ -102,7 +105,8 @@ export const programConfigSchema = z.object({
       }),
     ),
   }),
-  english: z.object({
+  // The accepted language tests (English and French) and how old a result may be.
+  languageTests: z.object({
     // Results older than this are not accepted.
     maxAgeMonths: z.number().int().min(1),
     // Measure that age to the start of the applicant's term instead of to today. Needs the intake.
@@ -144,7 +148,37 @@ export type ProgramConfig = z.infer<typeof programConfigSchema>;
 
 // A program saved before a setting existed gets that setting's default here. Each new setting's
 // default keeps the old behaviour, so a saved program only changes when an admin changes it.
-export const readConfig = (raw: unknown): ProgramConfig => programConfigSchema.parse(raw);
+export const readConfig = (raw: unknown): ProgramConfig => programConfigSchema.parse(renamedSettings(raw));
+
+// Programs saved before some settings were renamed still use the old names. This maps them to the new
+// ones when a program is read, so nothing needs converting in the database. A setting that already has
+// its new name is left alone.
+function renamedSettings(raw: unknown): unknown {
+  if (typeof raw !== "object" || raw === null) return raw;
+  const old = raw as Record<string, unknown>;
+  const out: Record<string, unknown> = { ...old };
+  const move = (from: string, to: string) => {
+    if (from in out && !(to in out)) out[to] = out[from];
+    delete out[from];
+  };
+  move("english", "languageTests");
+  move("backlogs", "failedCourses");
+  move("csGrades", "mainSubject");
+  move("coreCourses", "requiredSubjects");
+  const rename = (key: string, pairs: [string, string][]) => {
+    const group = out[key];
+    if (typeof group !== "object" || group === null) return;
+    const g: Record<string, unknown> = { ...group };
+    for (const [from, to] of pairs) {
+      if (from in g && !(to in g)) g[to] = g[from];
+      delete g[from];
+    }
+    out[key] = g;
+  };
+  rename("mainSubject", [["threshold", "lowGradeBelow"], ["maxBelow", "maxLowGrades"], ["csCodePrefixes", "codePrefixes"]]);
+  rename("requiredSubjects", [["categories", "subjects"]]);
+  return out;
+}
 
 // The Master of Applied Computing at the University of Windsor, from the public admission page where it
 // states a figure. This is the one program the tool was built around. The tests use it as their example, and
@@ -178,17 +212,17 @@ export const DEFAULT_CONFIG: ProgramConfig = {
   // "a minimum major average of 70% or an average of 77% or better in the last 3 years of study".
   // minGpa4 is a default to confirm with a reviewer.
   average: { minPercent: 70, minGpa4: 3.0, lastThreeYearsPercent: 77 },
-  csGrades: {
-    threshold: 70,
-    maxBelow: 4, // "fewer than 5"
-    csCodePrefixes: ["CS", "CSCI", "CSIT", "COMP", "SENG", "ECE"], // default
+  mainSubject: {
+    lowGradeBelow: 70,
+    maxLowGrades: 4, // "fewer than 5"
+    codePrefixes: ["CS", "CSCI", "CSIT", "COMP", "SENG", "ECE"], // default
     retakePolicy: "latest", // default
   },
-  backlogs: { maxAllowed: 1 }, // "applicants with 2 or more backlogs in computer science core courses will not be admitted"
-  coreCourses: {
+  failedCourses: { maxAllowed: 1 }, // "applicants with 2 or more backlogs in computer science core courses will not be admitted"
+  requiredSubjects: {
     minPercent: 60, // default
     maxMissing: 2, // default
-    categories: [
+    subjects: [
       { id: "discrete", label: "Discrete Structures", keywords: ["discrete"] },
       { id: "data_structures", label: "Data Structures", keywords: ["data structures"] },
       { id: "algorithms", label: "Algorithms", keywords: ["algorithms"] },
@@ -211,7 +245,7 @@ export const DEFAULT_CONFIG: ProgramConfig = {
       },
     ],
   },
-  english: {
+  languageTests: {
     maxAgeMonths: 24,
     validAtTermStart: true, // "Tests must be valid at the beginning of the term" (general admissions page)
     // The general admissions page: a degree "within the past two years" at a Canadian institution or in a
@@ -261,10 +295,10 @@ export const NEW_PROGRAM_CONFIG: ProgramConfig = {
   },
   degree: { minYears: 0, relatedFields: [] },
   average: { minPercent: 0, minGpa4: 0, lastThreeYearsPercent: null },
-  csGrades: { threshold: 0, maxBelow: 0, csCodePrefixes: [], retakePolicy: "latest" },
-  backlogs: { maxAllowed: null },
-  coreCourses: { minPercent: 0, maxMissing: 0, categories: [] },
-  english: {
+  mainSubject: { lowGradeBelow: 0, maxLowGrades: 0, codePrefixes: [], retakePolicy: "latest" },
+  failedCourses: { maxAllowed: null },
+  requiredSubjects: { minPercent: 0, maxMissing: 0, subjects: [] },
+  languageTests: {
     maxAgeMonths: 24,
     validAtTermStart: false,
     exemption: { countries: [], countriesIfTaughtInEnglish: [], withinYears: 2 },

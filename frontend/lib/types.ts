@@ -56,10 +56,10 @@ export interface ProgramConfig {
   documents: Record<DocType, Requirement>;
   degree: { minYears: number; relatedFields: string[] };
   average: { minPercent: number; minGpa4: number; lastThreeYearsPercent: number | null }; // null = route not offered
-  csGrades: { threshold: number; maxBelow: number; csCodePrefixes: string[]; retakePolicy: "latest" | "best" | "all" };
-  backlogs: { maxAllowed: number | null }; // failed main-subject courses not passed later; null = not checked
-  coreCourses: { minPercent: number; maxMissing: number; categories: { id: string; label: string; keywords: string[] }[] };
-  english: {
+  mainSubject: { lowGradeBelow: number; maxLowGrades: number; codePrefixes: string[]; retakePolicy: "latest" | "best" | "all" };
+  failedCourses: { maxAllowed: number | null }; // failed main-subject courses not passed later; null = not checked
+  requiredSubjects: { minPercent: number; maxMissing: number; subjects: { id: string; label: string; keywords: string[] }[] };
+  languageTests: {
     maxAgeMonths: number;
     validAtTermStart: boolean;
     // No test after a recent degree from one of these countries. Empty lists = no exemption.

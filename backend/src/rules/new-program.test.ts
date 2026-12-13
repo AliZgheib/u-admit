@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_CONFIG, NEW_PROGRAM_CONFIG, programConfigSchema, type DocType, type ProgramConfig } from "../config/program-config.js";
+import { DEFAULT_CONFIG, NEW_PROGRAM_CONFIG, programConfigSchema, readConfig, type DocType, type ProgramConfig } from "../config/program-config.js";
 import { evaluate } from "./evaluate.js";
 import type { Facts } from "./types.js";
 
@@ -31,8 +31,8 @@ test("new program: nothing about computer science or a particular university is 
     assert.ok(!text.includes(word), word);
   }
   assert.deepEqual(NEW_PROGRAM_CONFIG.degree.relatedFields, []);
-  assert.deepEqual(NEW_PROGRAM_CONFIG.csGrades.csCodePrefixes, []);
-  assert.deepEqual(NEW_PROGRAM_CONFIG.coreCourses.categories, []);
+  assert.deepEqual(NEW_PROGRAM_CONFIG.mainSubject.codePrefixes, []);
+  assert.deepEqual(NEW_PROGRAM_CONFIG.requiredSubjects.subjects, []);
 });
 
 test("new program: nothing is required", () => {
@@ -67,5 +67,16 @@ test("new program: a field and a length that are set up are checked", () => {
 
 test("new program: the MAC settings still run every check", () => {
   const found = evaluate(DEFAULT_CONFIG, facts, asOf).results.map((r) => r.id);
-  for (const id of ["average", "cs_grades", "core_courses", "backlogs", "degree"]) assert.ok(found.includes(id), id);
+  for (const id of ["average", "main_subject_grades", "required_subjects", "failed_courses", "degree"]) assert.ok(found.includes(id), id);
+});
+
+test("a program saved with the old setting names still reads, with the same values", () => {
+  const saved = JSON.parse(JSON.stringify(DEFAULT_CONFIG)) as Record<string, any>;
+  const { mainSubject, failedCourses, requiredSubjects, languageTests } = saved;
+  saved.csGrades = { threshold: mainSubject.lowGradeBelow, maxBelow: mainSubject.maxLowGrades, csCodePrefixes: mainSubject.codePrefixes, retakePolicy: mainSubject.retakePolicy };
+  saved.backlogs = failedCourses;
+  saved.coreCourses = { minPercent: requiredSubjects.minPercent, maxMissing: requiredSubjects.maxMissing, categories: requiredSubjects.subjects };
+  saved.english = languageTests;
+  for (const key of ["mainSubject", "failedCourses", "requiredSubjects", "languageTests"]) delete saved[key];
+  assert.deepEqual(readConfig(saved), DEFAULT_CONFIG);
 });

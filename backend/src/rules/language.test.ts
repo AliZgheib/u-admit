@@ -19,7 +19,7 @@ const row = (c: ProgramConfig, f: Facts, id: "english" | "french") => evaluate(c
 const french = (c: ProgramConfig) => {
   c.documents.english_test = "off";
   c.documents.french_test = "required";
-  for (const t of ["tef", "tcf", "delf"] as const) c.english.tests[t].enabled = true;
+  for (const t of ["tef", "tcf", "delf"] as const) c.languageTests.tests[t].enabled = true;
 };
 const ielts: EnglishResult = { test: "ielts", overall: 7, bands: { listening: 7, reading: 7, writing: 7, speaking: 7 }, testDate: "2026-08-01" };
 const tef = (overall: number, bands?: EnglishResult["bands"]): EnglishResult => ({ test: "tef", overall, bands, testDate: "2026-08-01" });
@@ -27,10 +27,10 @@ const tef = (overall: number, bands?: EnglishResult["bands"]): EnglishResult => 
 test("french: a program saved before French tests existed asks for no French test", () => {
   const old = structuredClone(DEFAULT_CONFIG) as Record<string, any>;
   delete old.documents.french_test;
-  for (const k of ["tef", "tcf", "delf"]) delete old.english.tests[k];
+  for (const k of ["tef", "tcf", "delf"]) delete old.languageTests.tests[k];
   const c = readConfig(old);
   assert.equal(c.documents.french_test, "off");
-  assert.equal(c.english.tests.tef.enabled, false);
+  assert.equal(c.languageTests.tests.tef.enabled, false);
 });
 
 test("french: an English program ignores a French result and shows no French row", () => {
@@ -57,7 +57,7 @@ test("french: a French program checks levels and names them", () => {
 });
 
 test("french: the single-part minimum uses levels", () => {
-  const c = cfgWith((x) => { french(x); x.english.tests.tef.minBand = 3; });
+  const c = cfgWith((x) => { french(x); x.languageTests.tests.tef.minBand = 3; });
   const e = row(c, withResults([tef(4, { listening: 4, reading: 4, writing: 2, speaking: 4 })]), "french");
   assert.equal(e?.status, "concern");
   assert.ok(e?.notes.some((n) => n.includes("writing A2 below B1")));
@@ -85,7 +85,7 @@ test("french: a program that asks for both judges each language on its own resul
 });
 
 test("french: optional French is checked only when a French result is given", () => {
-  const c = cfgWith((x) => { x.documents.french_test = "optional"; for (const t of ["tef", "tcf", "delf"] as const) x.english.tests[t].enabled = true; });
+  const c = cfgWith((x) => { x.documents.french_test = "optional"; for (const t of ["tef", "tcf", "delf"] as const) x.languageTests.tests[t].enabled = true; });
   assert.equal(row(c, withResults([ielts]), "french"), undefined);
   assert.equal(row(c, withResults([ielts, tef(4)]), "french")?.status, "met");
 });
