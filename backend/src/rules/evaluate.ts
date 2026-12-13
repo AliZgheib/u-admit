@@ -328,17 +328,21 @@ function statementRule(cfg: ProgramConfig, facts: Facts): RuleResult {
 
 export function evaluate(cfg: ProgramConfig, facts: Facts, asOf: Date = new Date()): Evaluation {
   const exemption = englishExemption(cfg, facts, asOf);
+  // The checks on a document's content follow its setting. Required: always checked. Optional: checked
+  // only when the applicant gave it (uploaded or entered). Off: not asked for, so not checked.
+  const asked = (type: DocType, entered: boolean) => {
+    const req = cfg.documents[type];
+    return req === "required" || (req === "optional" && (entered || facts.documents.includes(type)));
+  };
+  const when = (on: boolean, rules: RuleResult[]) => (on ? rules : []);
   const results: RuleResult[] = [
     ...documentRules(cfg, facts, exemption?.status === "exempt"),
     ...namesRule(facts),
-    statementRule(cfg, facts),
-    degreeRule(cfg, facts),
-    averageRule(cfg, facts),
-    csGradesRule(cfg, facts),
-    ...backlogsRule(cfg, facts),
-    coreCoursesRule(cfg, facts),
-    englishRule(cfg, facts, asOf, exemption),
-    lettersRule(cfg, facts),
+    ...when(asked("statement", !!facts.statement), [statementRule(cfg, facts)]),
+    ...when(asked("degree_certificate", !!facts.degree), [degreeRule(cfg, facts)]),
+    ...when(asked("transcript", !!facts.transcript), [averageRule(cfg, facts), csGradesRule(cfg, facts), ...backlogsRule(cfg, facts), coreCoursesRule(cfg, facts)]),
+    ...when(asked("english_test", facts.english.length > 0), [englishRule(cfg, facts, asOf, exemption)]),
+    ...when(asked("reference_letter", facts.letters.length > 0), [lettersRule(cfg, facts)]),
   ];
   const summary: Record<Status, number> = { met: 0, concern: 0, missing: 0, unclear: 0 };
   for (const r of results) if (r.required) summary[r.status]++;

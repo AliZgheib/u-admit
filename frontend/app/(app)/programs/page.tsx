@@ -176,31 +176,37 @@ function Settings() {
                   <option value="required">Required</option><option value="optional">Optional</option><option value="off">Not asked for</option>
                 </select></div>
             ))}
+            <p className="hint" style={{ gridColumn: "1 / -1", margin: 0 }}>The settings for a document appear below when it is required or optional. A document that is not asked for is not checked and does not appear in the results. An optional document is checked only when the applicant provides it.</p>
           </div>
         </div>
 
+        {c.documents.statement !== "off" && (
         <div className="panel">
           <header><h2>Statement of interest</h2></header>
           <div className="body">
             <div className="field" style={{ maxWidth: 260 }}><label>Minimum words (0 for no minimum)</label><input type="number" value={c.statement.minWords} onChange={(e) => upd({ statement: { minWords: num(e.target.value) } })} /></div>
           </div>
         </div>
+        )}
 
+        {(c.documents.transcript !== "off" || c.documents.degree_certificate !== "off") && (
         <div className="panel">
           <header><h2>Academic record</h2></header>
           <div className="body">
             <div className="row">
-              <div><label>Minimum degree length (years)</label><input type="number" value={c.degree.minYears} onChange={(e) => upd({ degree: { ...c.degree, minYears: num(e.target.value) } })} /></div>
-              <div><label>Minimum average (%)</label><input type="number" value={c.average.minPercent} onChange={(e) => upd({ average: { ...c.average, minPercent: num(e.target.value) } })} /></div>
+              {c.documents.degree_certificate !== "off" && <div><label>Minimum degree length (years)</label><input type="number" value={c.degree.minYears} onChange={(e) => upd({ degree: { ...c.degree, minYears: num(e.target.value) } })} /></div>}
+              {c.documents.transcript !== "off" && <><div><label>Minimum average (%)</label><input type="number" value={c.average.minPercent} onChange={(e) => upd({ average: { ...c.average, minPercent: num(e.target.value) } })} /></div>
               <div><label>Same minimum as a GPA out of 4.0</label><input type="number" step="0.1" value={c.average.minGpa4} onChange={(e) => upd({ average: { ...c.average, minGpa4: num(e.target.value) } })} /></div>
-              <div><label>Or this average over the last three years (%)</label><input type="number" value={c.average.lastThreeYearsPercent ?? ""} placeholder="not offered" onChange={(e) => upd({ average: { ...c.average, lastThreeYearsPercent: e.target.value.trim() === "" ? null : num(e.target.value) } })} /></div>
+              <div><label>Or this average over the last three years (%)</label><input type="number" value={c.average.lastThreeYearsPercent ?? ""} placeholder="not offered" onChange={(e) => upd({ average: { ...c.average, lastThreeYearsPercent: e.target.value.trim() === "" ? null : num(e.target.value) } })} /></div></>}
             </div>
-            <div className="field" style={{ marginTop: 12 }}><label>Accepted fields of study (comma separated)</label>
+            {c.documents.degree_certificate !== "off" && <div className="field" style={{ marginTop: 12 }}><label>Accepted fields of study (comma separated)</label>
               <ListField rows={2} value={c.degree.relatedFields} onChange={(v) => upd({ degree: { ...c.degree, relatedFields: v } })} />
-              <p className="hint">The field on the degree must contain one of these phrases.</p></div>
+              <p className="hint">The field on the degree must contain one of these phrases.</p></div>}
           </div>
         </div>
+        )}
 
+        {c.documents.transcript !== "off" && (
         <div className="panel">
           <header><h2>Grades in the main subject</h2></header>
           <div className="body">
@@ -217,7 +223,9 @@ function Settings() {
               <p className="hint">A course counts as the main subject if its code starts with one of these.</p></div>
           </div>
         </div>
+        )}
 
+        {c.documents.transcript !== "off" && (
         <div className="panel">
           <header><h2>Core courses</h2>
             <button className="btn small" onClick={() => upd({ coreCourses: { ...c.coreCourses, categories: [...c.coreCourses.categories, { id: `custom_${Date.now()}`, label: "New course", keywords: ["keyword"] }] } })}>Add category</button></header>
@@ -243,7 +251,9 @@ function Settings() {
             </table>
           </div>
         </div>
+        )}
 
+        {c.documents.english_test !== "off" && (
         <div className="panel">
           <header><h2>English tests</h2></header>
           <div className="body">
@@ -286,13 +296,16 @@ function Settings() {
             <p className="hint">Leave both lists empty for no exemption. Names are compared without case or punctuation.</p>
           </div>
         </div>
+        )}
 
+        {c.documents.reference_letter !== "off" && (
         <div className="panel">
           <header><h2>Reference letters</h2></header>
           <div className="body row">
             <div><label>Minimum reference letters</label><input type="number" value={c.letters.minCount} onChange={(e) => upd({ letters: { ...c.letters, minCount: num(e.target.value) } })} /></div>
           </div>
         </div>
+        )}
       </fieldset>
       {isAdmin && <button className="btn primary" disabled={busy} onClick={save}>Save settings</button>}
     </>
