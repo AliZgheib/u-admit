@@ -17,10 +17,11 @@ function result(r: Omit<RuleResult, "notes" | "required"> & { notes?: string[]; 
 }
 
 // ---------- documents ----------
-function documentRules(cfg: ProgramConfig, facts: Facts): RuleResult[] {
+function documentRules(cfg: ProgramConfig, facts: Facts, englishExempt: boolean): RuleResult[] {
   const out: RuleResult[] = [];
   for (const t of DOC_TYPES as readonly DocType[]) {
-    const req = cfg.documents[t];
+    // An applicant exempt from the English test does not need to send one.
+    const req = t === "english_test" && englishExempt && cfg.documents[t] === "required" ? "optional" : cfg.documents[t];
     if (req === "off") continue;
     const present = facts.documents.includes(t);
     if (!present && req === "optional") continue;
@@ -195,16 +196,46 @@ function coreCoursesRule(cfg: ProgramConfig, facts: Facts): RuleResult {
   });
 }
 
+// ---------- english exemption ----------
+// No test is needed after a degree completed within the last few years at an institution in a listed
+// country. Some countries count only if the degree was taught in English, which the reviewer confirms.
+type Exemption = { status: "exempt" | "confirm_language" | "no_date" | "too_old"; text: string } | null;
+const countryKey = (s: string) => lc(s).replace(/&/g, " and ").replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim();
+
+function englishExemption(cfg: ProgramConfig, facts: Facts, asOf: Date): Exemption {
+  const ex = cfg.english.exemption;
+  const d = facts.degree;
+  if (!d?.country) return null;
+  const key = countryKey(d.country);
+  const listed = ex.countries.some((c) => countryKey(c) === key);
+  const ifEnglish = ex.countriesIfTaughtInEnglish.some((c) => countryKey(c) === key);
+  if (!listed && !ifEnglish) return null;
+  if (!d.awardedOn) return { status: "no_date", text: `A degree from ${d.country} may replace the test. Enter the date it was awarded.` };
+  if (monthsBetween(new Date(d.awardedOn), asOf) > ex.withinYears * 12) {
+    return { status: "too_old", text: `The degree from ${d.country} was awarded ${d.awardedOn}, more than ${ex.withinYears} years ago, so a test is needed.` };
+  }
+  if (!listed) return { status: "confirm_language", text: `The degree from ${d.country} (${d.awardedOn}) replaces the test only if it was taught in English. Confirm.` };
+  return { status: "exempt", text: `degree from ${d.country}, awarded ${d.awardedOn}` };
+}
+
 // ---------- english ----------
-function englishRule(cfg: ProgramConfig, facts: Facts, asOf: Date): RuleResult {
+function englishRule(cfg: ProgramConfig, facts: Facts, asOf: Date, ex: Exemption): RuleResult {
   const enabled = (Object.keys(cfg.english.tests) as (keyof typeof cfg.english.tests)[]).filter((t) => cfg.english.tests[t].enabled);
+  const exempts = cfg.english.exemption.countries.length + cfg.english.exemption.countriesIfTaughtInEnglish.length > 0;
   const rule = enabled
     .map((t) => {
       const s = cfg.english.tests[t];
       return `${TEST_NAME[t]} ${s.minOverall}`;
     })
-    .join(" or ") + (cfg.english.validAtTermStart ? ", still valid when the term starts" : "");
-  if (!facts.english.length) return result({ id: "english", label: "English proficiency", rule, status: "missing", value: "no test result" });
+    .join(" or ") +
+    (cfg.english.validAtTermStart ? ", still valid when the term starts" : "") +
+    (exempts ? `; no test after a degree from a listed country in the last ${cfg.english.exemption.withinYears} years` : "");
+  if (ex?.status === "exempt") return result({ id: "english", label: "English proficiency", rule, status: "met", value: `No test needed: ${ex.text}` });
+  // A listed country with no date, or one that needs the language confirmed, is for the reviewer to settle.
+  const pending = ex && ex.status !== "too_old" ? ex.text : null;
+  if (!facts.english.length) {
+    return result({ id: "english", label: "English proficiency", rule, status: pending ? "unclear" : "missing", value: "no test result", notes: ex ? [ex.text] : [] });
+  }
   // A result must still be valid on the first day of the applicant's term, not only today.
   const intake = parseIntake(facts.intake);
   const termStart = cfg.english.validAtTermStart && intake
@@ -251,7 +282,9 @@ function englishRule(cfg: ProgramConfig, facts: Facts, asOf: Date): RuleResult {
     notes.push("Set the intake to check that the result is still valid when the term starts.");
     return result({ id: "english", label: "English proficiency", rule, status: "unclear", value, notes });
   }
-  return result({ id: "english", label: "English proficiency", rule, status: met ? "met" : "concern", value, notes });
+  if (met) return result({ id: "english", label: "English proficiency", rule, status: "met", value, notes });
+  if (ex) notes.push(ex.text);
+  return result({ id: "english", label: "English proficiency", rule, status: pending ? "unclear" : "concern", value, notes });
 }
 
 // ---------- letters and statement ----------
@@ -294,8 +327,9 @@ function statementRule(cfg: ProgramConfig, facts: Facts): RuleResult {
 }
 
 export function evaluate(cfg: ProgramConfig, facts: Facts, asOf: Date = new Date()): Evaluation {
+  const exemption = englishExemption(cfg, facts, asOf);
   const results: RuleResult[] = [
-    ...documentRules(cfg, facts),
+    ...documentRules(cfg, facts, exemption?.status === "exempt"),
     ...namesRule(facts),
     statementRule(cfg, facts),
     degreeRule(cfg, facts),
@@ -303,7 +337,7 @@ export function evaluate(cfg: ProgramConfig, facts: Facts, asOf: Date = new Date
     csGradesRule(cfg, facts),
     ...backlogsRule(cfg, facts),
     coreCoursesRule(cfg, facts),
-    englishRule(cfg, facts, asOf),
+    englishRule(cfg, facts, asOf, exemption),
     lettersRule(cfg, facts),
   ];
   const summary: Record<Status, number> = { met: 0, concern: 0, missing: 0, unclear: 0 };

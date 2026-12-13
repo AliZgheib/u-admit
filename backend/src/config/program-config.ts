@@ -90,6 +90,15 @@ export const programConfigSchema = z.object({
     maxAgeMonths: z.number().int().min(1),
     // Measure that age to the start of the applicant's term instead of to today. Needs the intake.
     validAtTermStart: z.boolean().default(false),
+    // No test is needed after a recent degree from one of these countries. Empty lists = no exemption.
+    exemption: z
+      .object({
+        countries: z.array(z.string().min(1)),
+        // Exempt only if the degree was taught in English, which the reviewer confirms.
+        countriesIfTaughtInEnglish: z.array(z.string().min(1)),
+        withinYears: z.number().int().min(1).max(10),
+      })
+      .default({ countries: [], countriesIfTaughtInEnglish: [], withinYears: 2 }),
     tests: z.object({
       ielts: englishTest,
       toefl: englishTest,
@@ -182,6 +191,22 @@ export const DEFAULT_CONFIG: ProgramConfig = {
   english: {
     maxAgeMonths: 24,
     validAtTermStart: true, // "Tests must be valid at the beginning of the term" (general admissions page)
+    // The general admissions page: a degree "within the past two years" at a Canadian institution or in a
+    // country on its exemption list. Names as the page writes them, plus a few common spellings.
+    exemption: {
+      countries: [
+        "Canada", "Anguilla", "Antigua & Barbuda", "Australia", "Bahamas", "Barbados", "Belize", "Bermuda",
+        "Botswana", "British Virgin Islands", "Cayman Islands", "Dominica", "Fiji", "Gambia", "Ghana",
+        "Gibraltar", "Grenada", "Guyana", "Ireland (Republic of)", "Ireland", "Jamaica", "Kenya", "Lesotho",
+        "Liberia", "Malawi", "Namibia", "New Zealand", "Nigeria", "Papua New Guinea", "St. Kitt's & Nevis",
+        "St. Lucia", "St. Vincent & the Grenadines", "Seychelles", "Sierra Leone", "Singapore",
+        "Solomon Islands", "Swaziland", "Eswatini", "Tanzania", "Tonga", "Trinidad & Tobago", "Turks & Caicos",
+        "Uganda", "United Kingdom", "UK", "U.S.A.", "United States", "United States of America", "Zambia",
+        "Zimbabwe",
+      ],
+      countriesIfTaughtInEnglish: ["Cameroon", "Malta", "Mauritius", "South Africa", "Vanuatu"],
+      withinYears: 2,
+    },
     tests: {
       ielts: { enabled: true, minOverall: 6.5, minBand: 6.0, maxAtMin: 1 }, // "no more than one band score of 6.0"
       toefl: { enabled: true, minOverall: 92, minBand: 23, maxAtMin: null }, // "a minimum of 23 in each band"

@@ -35,6 +35,8 @@ const degreeSchema = z.object({
   title: z.string(),
   field: z.string(),
   programYears: z.number().nullable(),
+  country: z.string().nullable(),
+  awardedOn: z.string().nullable(),
   holderName: z.string().nullable(),
 });
 
@@ -61,7 +63,9 @@ listening, reading, writing and speaking are the four part scores when the repor
 A Duolingo report gives Literacy, Comprehension, Conversation and Production subscores. Those are different measures, not these four parts, so for Duolingo use null for all four.
 testDate is the test date as YYYY-MM-DD, or null if it is not shown.${NAME_LINE}`,
   degree_certificate: `This is a degree certificate or diploma. title is the degree name as written. field is the subject or major as written (an empty string if none is shown).
-programYears is the length of the program only if the document states it, otherwise null.${NAME_LINE}`,
+programYears is the length of the program only if the document states it, otherwise null.
+country is the country of the institution that awarded the degree, only if the document states it, otherwise null.
+awardedOn is the date the degree was awarded or conferred as YYYY-MM-DD, only if the full date is shown, otherwise null.${NAME_LINE}`,
 };
 
 export class ExtractError extends Error {

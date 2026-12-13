@@ -25,6 +25,8 @@ export interface Facts {
     title: string;
     field: string;
     programYears?: number; // only when the document states it
+    country?: string; // of the institution that awarded it
+    awardedOn?: string; // YYYY-MM-DD
     sourceDocId?: string;
   };
   transcript?: {

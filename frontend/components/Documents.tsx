@@ -9,7 +9,8 @@ const READABLE: DocType[] = ["transcript", "english_test", "degree_certificate"]
 
 type TranscriptRead = { average: { value: number; scale: "percent" | "gpa4" } | null; courses: (Omit<Course, "term"> & { term: string | null })[] };
 type EnglishRead = { test: EnglishResult["test"]; overall: number; listening: number | null; reading: number | null; writing: number | null; speaking: number | null; testDate: string | null };
-type DegreeRead = { title: string; field: string; programYears: number | null };
+// country and awardedOn are absent in readings made before they were added.
+type DegreeRead = { title: string; field: string; programYears: number | null; country?: string | null; awardedOn?: string | null };
 
 const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
@@ -34,7 +35,13 @@ function describe(type: DocType, x: unknown): [string, string][] {
     return rows;
   }
   const d = x as DegreeRead;
-  return [["Degree", d.title], ["Field", d.field || "not shown"], ["Program length", d.programYears ? `${d.programYears} years` : "not stated, check the Degree section"]];
+  return [
+    ["Degree", d.title],
+    ["Field", d.field || "not shown"],
+    ["Program length", d.programYears ? `${d.programYears} years` : "not stated, check the Degree section"],
+    ["Country", d.country || "not shown"],
+    ["Awarded", d.awardedOn || "not shown"],
+  ];
 }
 
 // Puts a reading into the facts. Each part remembers its file, so applying the same file again replaces
@@ -68,7 +75,20 @@ function applyReading(type: DocType, x: unknown, facts: Facts, docId: string): F
     return { ...facts, english: [...facts.english.filter((r) => r.sourceDocId !== docId), result] };
   }
   const d = x as DegreeRead;
-  return { ...facts, degree: { title: d.title, field: d.field, programYears: d.programYears ?? (facts.degree?.sourceDocId === docId ? facts.degree.programYears : undefined), sourceDocId: docId } };
+  // A value the document does not show keeps what staff typed for this same file.
+  const same = facts.degree?.sourceDocId === docId ? facts.degree : undefined;
+  return {
+    ...facts,
+    degree: {
+      title: d.title,
+      field: d.field,
+      programYears: d.programYears ?? same?.programYears,
+      country: d.country || same?.country,
+      // Only a full date can be saved; anything else is left for staff to enter.
+      awardedOn: (d.awardedOn && /^\d{4}-\d{2}-\d{2}$/.test(d.awardedOn) ? d.awardedOn : undefined) ?? same?.awardedOn,
+      sourceDocId: docId,
+    },
+  };
 }
 
 // True when applying would overwrite values that did not come from this file.

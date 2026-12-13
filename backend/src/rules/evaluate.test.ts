@@ -119,6 +119,56 @@ test("cs grades: a stricter limit of zero flags it", () => {
   assert.equal(get(e, "cs_grades").status, "concern");
 });
 
+// The general admissions page: no test after a degree "within the past two years" in Canada or a listed country.
+const graduate = (country: string, awardedOn?: string): Facts => ({
+  ...facts,
+  documents: facts.documents.filter((d) => d !== "english_test"),
+  english: [],
+  degree: { ...facts.degree!, country, awardedOn },
+});
+
+test("exemption: a 2026 degree from Canada needs no test and no test document", () => {
+  const e = evaluate(DEFAULT_CONFIG, graduate("Canada", "2026-05-01"), asOf);
+  assert.equal(get(e, "english").status, "met");
+  assert.match(get(e, "english").value, /No test needed: degree from Canada/);
+  assert.equal(e.results.find((r) => r.id === "doc_english_test"), undefined);
+});
+
+test("exemption: country names are matched without case or punctuation", () => {
+  assert.equal(get(evaluate(DEFAULT_CONFIG, graduate("usa", "2026-05-01"), asOf), "english").status, "met");
+  assert.equal(get(evaluate(DEFAULT_CONFIG, graduate("St Kitts and Nevis", "2026-05-01"), asOf), "english").status, "met");
+});
+
+test("exemption: a degree from a country not on the list still needs a test", () => {
+  const e = evaluate(DEFAULT_CONFIG, graduate("India", "2026-05-01"), asOf);
+  assert.equal(get(e, "english").status, "missing");
+  assert.equal(get(e, "doc_english_test").status, "missing");
+});
+
+test("exemption: a Canadian degree from 2022 is too old", () => {
+  const r = get(evaluate(DEFAULT_CONFIG, graduate("Canada", "2022-06-01"), asOf), "english");
+  assert.equal(r.status, "missing");
+  assert.match(r.notes.join(" "), /more than 2 years ago/);
+});
+
+test("exemption: Malta counts only if the degree was taught in English, so it needs review", () => {
+  const r = get(evaluate(DEFAULT_CONFIG, graduate("Malta", "2026-05-01"), asOf), "english");
+  assert.equal(r.status, "unclear");
+  assert.match(r.notes.join(" "), /only if it was taught in English/);
+});
+
+test("exemption: a listed country with no award date needs review", () => {
+  const r = get(evaluate(DEFAULT_CONFIG, graduate("Canada"), asOf), "english");
+  assert.equal(r.status, "unclear");
+  assert.match(r.notes.join(" "), /Enter the date it was awarded/);
+});
+
+test("exemption: a program saved before the exemption has none", () => {
+  const saved = structuredClone(DEFAULT_CONFIG);
+  Reflect.deleteProperty(saved.english, "exemption");
+  assert.equal(get(evaluate(readConfig(saved), graduate("Canada", "2026-05-01"), asOf), "english").status, "missing");
+});
+
 // W1: "applicants with 2 or more backlogs in computer science core courses will not be admitted".
 const withCourses = (...extra: Course[]): Facts => ({ ...facts, transcript: { ...facts.transcript!, courses: [...facts.transcript!.courses, ...extra] } });
 

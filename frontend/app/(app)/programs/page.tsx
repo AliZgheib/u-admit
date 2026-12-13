@@ -260,6 +260,13 @@ function Settings() {
               </tbody>
             </table>
             <p className="hint">An applicant meets the requirement if any accepted test passes.</p>
+            <div className="field" style={{ marginTop: 12 }}><label>No test needed after a recent degree from these countries (comma separated)</label>
+              <textarea rows={3} value={c.english.exemption.countries.join(", ")} onChange={(e) => upd({ english: { ...c.english, exemption: { ...c.english.exemption, countries: list(e.target.value) } } })} /></div>
+            <div className="field"><label>Only if the degree was taught in English (comma separated)</label>
+              <input value={c.english.exemption.countriesIfTaughtInEnglish.join(", ")} onChange={(e) => upd({ english: { ...c.english, exemption: { ...c.english.exemption, countriesIfTaughtInEnglish: list(e.target.value) } } })} /></div>
+            <div className="field" style={{ maxWidth: 260 }}><label>Degree awarded within (years)</label>
+              <input type="number" min={1} max={10} value={c.english.exemption.withinYears} onChange={(e) => upd({ english: { ...c.english, exemption: { ...c.english.exemption, withinYears: num(e.target.value) } } })} /></div>
+            <p className="hint">Leave both lists empty for no exemption. Names are compared without case or punctuation.</p>
           </div>
         </div>
 

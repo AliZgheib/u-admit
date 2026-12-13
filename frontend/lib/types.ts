@@ -48,7 +48,13 @@ export interface ProgramConfig {
   csGrades: { threshold: number; maxBelow: number; csCodePrefixes: string[]; retakePolicy: "latest" | "best" | "all" };
   backlogs: { maxAllowed: number | null }; // failed main-subject courses not passed later; null = not checked
   coreCourses: { minPercent: number; maxMissing: number; categories: { id: string; label: string; keywords: string[] }[] };
-  english: { maxAgeMonths: number; validAtTermStart: boolean; tests: Record<TestKey, EnglishSetting> };
+  english: {
+    maxAgeMonths: number;
+    validAtTermStart: boolean;
+    // No test after a recent degree from one of these countries. Empty lists = no exemption.
+    exemption: { countries: string[]; countriesIfTaughtInEnglish: string[]; withinYears: number };
+    tests: Record<TestKey, EnglishSetting>;
+  };
   letters: { minCount: number };
   statement: { minWords: number };
   termStartMonth: { winter: number; summer: number; fall: number }; // 1 to 12
@@ -72,7 +78,7 @@ export interface EnglishResult {
 
 export interface Facts {
   documents: DocType[]; // filled in by the server from the uploads
-  degree?: { title: string; field: string; programYears?: number; sourceDocId?: string };
+  degree?: { title: string; field: string; programYears?: number; country?: string; awardedOn?: string; sourceDocId?: string };
   transcript?: { average?: { value: number; scale: "percent" | "gpa4" }; lastThreeYearsAverage?: number; courses: Course[]; sourceDocId?: string };
   english: EnglishResult[];
   statement?: { wordCount?: number };

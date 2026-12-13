@@ -32,6 +32,8 @@ export const factsSchema: z.ZodType<Facts> = z.object({
       title: z.string().min(1),
       field: z.string().min(1),
       programYears: z.number().int().min(1).max(10).optional(),
+      country: z.string().min(1).optional(),
+      awardedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       sourceDocId: z.string().uuid().optional(),
     })
     .optional(),
