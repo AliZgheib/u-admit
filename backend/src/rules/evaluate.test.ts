@@ -213,8 +213,26 @@ test("backlogs: a program saved before this check does not run it", () => {
   assert.equal(evaluate(readConfig(saved), facts, asOf).results.find((r) => r.id === "failed_courses"), undefined);
 });
 
-test("core courses: two subjects not taken is within the default limit", () => {
-  const r = get(evaluate(DEFAULT_CONFIG, facts, asOf), "required_subjects");
+// MAC asks for no subjects (the calendar only "strongly encourages" a background), so these tests set up
+// eight, as an admin could for another program.
+const EIGHT_SUBJECTS: ProgramConfig["requiredSubjects"] = {
+  minPercent: 60,
+  maxMissing: 2,
+  subjects: [
+    { id: "discrete", label: "Discrete Structures", keywords: ["discrete"] },
+    { id: "data_structures", label: "Data Structures", keywords: ["data structures"] },
+    { id: "algorithms", label: "Algorithms", keywords: ["algorithms"] },
+    { id: "formal_languages", label: "Formal Languages", keywords: ["formal languages", "theory of computation", "automata"] },
+    { id: "databases", label: "Databases", keywords: ["database"] },
+    { id: "computer_architecture", label: "Computer Architecture", keywords: ["computer architecture", "computer organization"] },
+    { id: "operating_systems", label: "Operating Systems", keywords: ["operating system"] },
+    { id: "software_engineering", label: "Software Engineering", keywords: ["software engineering", "software development"] },
+  ],
+};
+const withSubjects = (patch: (c: ProgramConfig) => void = () => {}) => withCfg((c) => { c.requiredSubjects = structuredClone(EIGHT_SUBJECTS); patch(c); });
+
+test("core courses: two subjects not taken is within a limit of two", () => {
+  const r = get(evaluate(withSubjects(), facts, asOf), "required_subjects");
   assert.equal(r.status, "met");
   assert.equal(r.value, "6 of 8 found");
   assert.match(r.notes.join(" "), /Formal Languages/);
@@ -222,8 +240,16 @@ test("core courses: two subjects not taken is within the default limit", () => {
 });
 
 test("core courses: allowing none missing flags it", () => {
-  const e = evaluate(withCfg((c) => (c.requiredSubjects.maxMissing = 0)), facts, asOf);
+  const e = evaluate(withSubjects((c) => (c.requiredSubjects.maxMissing = 0)), facts, asOf);
   assert.equal(get(e, "required_subjects").status, "concern");
+});
+
+test("core courses: MAC checks no required subjects, following the calendar", () => {
+  assert.equal(evaluate(DEFAULT_CONFIG, facts, asOf).results.find((r) => r.id === "required_subjects"), undefined);
+});
+
+test("average: MAC's second route covers the last 2 years, as the calendar says", () => {
+  assert.equal(get(evaluate(DEFAULT_CONFIG, averages(68, 79), asOf), "average").rule, "Average of at least 70%, or at least 77% over the last 2 years");
 });
 
 test("english: IELTS 7.0 with bands at 6.5 meets 6.5 with no part below 6.0", () => {
