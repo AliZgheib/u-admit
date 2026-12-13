@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useParams, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { useMe } from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
 import { CEFR_LEVELS, DOC_LABELS, DOC_TYPES, TEST_INFO, TEST_KEYS, TEST_LABELS, type DocType, type Language, type ProgramConfig, type ProgramRow, type Requirement } from "@/lib/types";
@@ -64,6 +64,9 @@ function Program() {
   const { id } = useParams<{ id: string }>();
   const me = useMe();
   const isAdmin = me?.role === "admin";
+  // A program opens to read. An admin presses Edit to change it, or arrives with ?edit from a menu or after adding one.
+  const [editing, setEditing] = useState(useSearchParams().has("edit"));
+  const canEdit = isAdmin && editing;
   const [row, setRow] = useState<ProgramRow | null>(null);
   const [cfg, setCfg] = useState<ProgramConfig | null>(null);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
@@ -108,6 +111,7 @@ function Program() {
       const r = await api<ProgramRow>(`/programs/${row!.id}`, json("PUT", cfg));
       setRow(r);
       setCfg(r.config);
+      setEditing(false);
       setMsg({ kind: "ok", text: `Saved as version ${r.version}. New evaluations use these settings. Earlier evaluations keep the settings they used.` });
     } catch (e) {
       setMsg({ kind: "err", text: e instanceof Error ? e.message : "Could not save" });
@@ -225,11 +229,14 @@ function Program() {
 
   return (
     <>
-      <p style={{ margin: 0 }}><Link href="/programs">&larr; All programs</Link></p>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+        <p style={{ margin: 0 }}><Link href="/programs">&larr; All programs</Link></p>
+        {isAdmin && !editing && <button className="btn" onClick={() => { setMsg(null); setEditing(true); }}>Edit</button>}
+      </div>
       <h1>{c.programName}</h1>
-      <p className="sub">What the program asks for. Version {row.version}. {isAdmin ? "Changes apply to new evaluations." : "Only an admin can change these."}</p>
+      <p className="sub">What the program asks for. Version {row.version}. {!isAdmin ? "Only an admin can change these." : editing ? "Changes apply to new evaluations." : "Press Edit to change them."}</p>
       {msg && <div className={`msg ${msg.kind}`}>{msg.text}</div>}
-      <fieldset disabled={!isAdmin || busy} style={{ border: 0, padding: 0, margin: 0 }}>
+      <fieldset disabled={!canEdit || busy} style={{ border: 0, padding: 0, margin: 0 }}>
         <div className="panel">
           <header><h2>Program</h2></header>
           <div className="body"><label>Name</label><input value={c.programName} onChange={(e) => upd({ programName: e.target.value })} /></div>
@@ -251,11 +258,17 @@ function Program() {
           </div>
         </div>
       </fieldset>
-      {isAdmin && <button className="btn primary" disabled={busy} onClick={save}>Save settings</button>}
+      {canEdit && (
+        <div style={{ display: "flex", gap: 10 }}>
+          <button className="btn primary" disabled={busy} onClick={save}>Save settings</button>
+          <button className="btn" disabled={busy} onClick={() => { setCfg(row.config); setEditing(false); setMsg(null); }}>Cancel</button>
+        </div>
+      )}
     </>
   );
 }
 
 export default function Page() {
-  return <Program />;
+  // useSearchParams needs a Suspense boundary.
+  return <Suspense fallback={<div className="empty">Loading...</div>}><Program /></Suspense>;
 }

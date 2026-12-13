@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useConfirm } from "@/components/Confirm";
@@ -62,7 +61,7 @@ function Programs() {
     try {
       const r = await api<ProgramRow>("/programs", json("POST", { name, copyFromId }));
       sessionStorage.setItem("programNotice", copyFromId ? "Program duplicated. Edit the settings and save." : "Program added. It asks for no documents yet. Set what the program asks for and save.");
-      router.push(`/programs/${r.id}`);
+      router.push(`/programs/${r.id}?edit`);
       return true;
     } catch (e) {
       setMsg({ kind: "err", text: e instanceof Error ? e.message : "Could not add the program" });
@@ -114,27 +113,25 @@ function Programs() {
         )}
         <div className="panel">
           <table>
-            <thead><tr><th>Program</th><th>Version</th><th>Updated</th><th></th></tr></thead>
+            <thead><tr><th>Program</th><th>Version</th><th>Updated</th>{isAdmin && <th />}</tr></thead>
             <tbody>
               {all.map((p) => (
-                <tr key={p.id}>
-                  <td><Link href={`/programs/${p.id}`}>{p.name}</Link></td>
+                <tr key={p.id} className="clickable" onClick={() => open(p.id)}>
+                  <td><button className="name-btn" onClick={(e) => { e.stopPropagation(); open(p.id); }}>{p.name}</button></td>
                   <td>{p.version}</td>
                   <td>{new Date(p.updatedAt).toLocaleDateString()}</td>
-                  <td style={{ textAlign: "right" }}>
-                    {isAdmin ? (
+                  {isAdmin && (
+                    <td style={{ textAlign: "right" }} onClick={(e) => e.stopPropagation()}>
                       <RowMenu
                         label={`Actions for ${p.name}`}
                         items={[
-                          { label: "Edit", onSelect: () => open(p.id) },
+                          { label: "Edit", onSelect: () => router.push(`/programs/${p.id}?edit`) },
                           { label: "Duplicate", disabled: busy, onSelect: () => { setDupOf(p); setDupName(`Copy of ${p.name}`); } },
                           { label: "Delete", danger: true, disabled: busy, onSelect: () => remove(p) },
                         ]}
                       />
-                    ) : (
-                      <button className="btn small" onClick={() => open(p.id)}>View</button>
-                    )}
-                  </td>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
