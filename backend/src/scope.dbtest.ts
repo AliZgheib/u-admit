@@ -17,7 +17,7 @@ before(async () => {
   const db = getDb();
   for (const org of [A, B]) {
     const [p] = await db.insert(programs).values({ orgId: org, name: `Test ${org}`, config: DEFAULT_CONFIG }).returning();
-    const [a] = await db.insert(applications).values({ programId: p.id, applicantName: `Applicant ${org}`, facts: emptyFacts(), createdBy: "test" }).returning();
+    const [a] = await db.insert(applications).values({ programId: p.id, applicantName: `Applicant ${org}`, intake: "Fall 2027", facts: emptyFacts(), createdBy: "test" }).returning();
     const [d] = await db.insert(documents).values({ applicationId: a.id, type: "transcript", filename: "t.pdf", storageKey: "postgres", contentB64: "AA==", contentType: "application/pdf", sizeBytes: 1, uploadedBy: "test" }).returning();
     const [e] = await db.insert(evaluations).values({ applicationId: a.id, programVersion: 1, configSnapshot: DEFAULT_CONFIG, factsSnapshot: emptyFacts(), result: evaluate(DEFAULT_CONFIG, emptyFacts()), createdBy: "test" }).returning();
     made.prog[org] = p.id; made.app[org] = a.id; made.doc[org] = d.id; made.ev[org] = e.id;

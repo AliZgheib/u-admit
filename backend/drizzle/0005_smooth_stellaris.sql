@@ -1,0 +1,2 @@
+ALTER TABLE "applications" ALTER COLUMN "intake" SET NOT NULL;--> statement-breakpoint
+ALTER TABLE "applications" ADD CONSTRAINT "applications_intake_format" CHECK ("applications"."intake" ~ '^(Winter|Summer|Fall) [0-9]{4}$');
