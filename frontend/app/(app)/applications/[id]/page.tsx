@@ -3,7 +3,9 @@
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Documents from "@/components/Documents";
+import IntakeFields from "@/components/IntakeFields";
 import { json, useApi } from "@/lib/api";
+import { joinIntake, splitIntake } from "@/lib/intake";
 import {
   counts,
   summaryText,
@@ -55,6 +57,8 @@ function Page_() {
   const [programName, setProgramName] = useState("");
   const [statementMinWords, setStatementMinWords] = useState(0);
   // The tests this program asks for: those of each language whose document is not "Not asked for".
+  const [intakeTerm, setIntakeTerm] = useState("");
+  const [intakeYear, setIntakeYear] = useState("");
   const [notAsked, setNotAsked] = useState<DocType[]>([]);
   // A section of facts follows its document's setting: shown when the document is required or optional.
   const asked = (t: DocType) => !notAsked.includes(t);
@@ -82,6 +86,9 @@ function Page_() {
     try {
       const d = await api<{ application: ApplicationRow; program: { id: string; name: string; documents: Record<DocType, Requirement>; statementMinWords: number } | null; evaluations: EvaluationRow[]; decisions: DecisionRow[] }>(`/applications/${id}`);
       setApp(d.application);
+      const split = splitIntake(d.application.intake);
+      setIntakeTerm(split.term);
+      setIntakeYear(split.year);
       setFacts(d.application.facts);
       setEvals(d.evaluations);
       setDecs(d.decisions);
@@ -159,6 +166,18 @@ function Page_() {
       await load();
     }, "Decision recorded.");
 
+  async function saveIntake() {
+    const intake = joinIntake(intakeTerm, intakeYear);
+    if (intake.error) {
+      setMsg({ kind: "err", text: intake.error });
+      return;
+    }
+    await run(async () => {
+      const row = await api<ApplicationRow>(`/applications/${id}/intake`, json("PUT", { intake: intake.value }));
+      setApp((a) => (a ? { ...a, intake: row.intake } : a));
+    }, latest ? "Intake saved. Save and evaluate again to use it." : "Intake saved.");
+  }
+
   const setEnglish = (i: number, patch: Partial<EnglishResult>) => set({ english: facts.english.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
   const setBand = (i: number, k: "listening" | "reading" | "writing" | "speaking", v: string) =>
     setEnglish(i, { bands: { listening: 0, reading: 0, writing: 0, speaking: 0, ...facts.english[i].bands, [k]: num(v) ?? 0 } });
@@ -205,6 +224,15 @@ function Page_() {
       )}
       {step === 1 && (
         <>
+          <div className="panel">
+            <header><h2>Intake</h2></header>
+            <div className="body row">
+              <IntakeFields term={intakeTerm} year={intakeYear} onChange={(t, y) => { setIntakeTerm(t); setIntakeYear(y); }} />
+              <div className="fit"><button className="btn small" disabled={busy || app.status === "decided"} onClick={saveIntake}>Save intake</button></div>
+            </div>
+            <p className="hint" style={{ padding: "0 18px 14px", margin: 0 }}>{app.intake ? "The intake sets the date a test result must still be valid on." : "No intake is saved for this application yet. Choose one and save it: the date a test result must still be valid on depends on it."}</p>
+          </div>
+
           {statementMinWords > 0 && asked("statement") && (
             <div className="panel">
               <header><h2>Statement of interest</h2></header>

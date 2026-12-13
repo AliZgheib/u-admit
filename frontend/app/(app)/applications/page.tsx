@@ -4,26 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useConfirm } from "@/components/Confirm";
+import IntakeFields from "@/components/IntakeFields";
 import { useMe } from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
+import { defaultIntake, joinIntake } from "@/lib/intake";
 import { counts, needsReview, summaryText, type ApplicationListItem, type ApplicationRow, type ProgramRow, type Summary } from "@/lib/types";
 
 const pct = (n: number, s: Summary) => (n / Math.max(1, Object.values(counts(s)).reduce((a, b) => a + b, 0))) * 100;
 const STATUS_LABEL = { draft: "Draft", in_review: "In review", decided: "Decided" } as const;
-
-// The current term and the eight after it. Winter starts in January, Summer in May, Fall in September.
-function upcomingIntakes(now = new Date()): string[] {
-  const terms = ["Winter", "Summer", "Fall"];
-  let i = now.getMonth() < 4 ? 0 : now.getMonth() < 8 ? 1 : 2;
-  let year = now.getFullYear();
-  const out: string[] = [];
-  while (out.length < 9) {
-    out.push(`${terms[i]} ${year}`);
-    i = (i + 1) % 3;
-    if (i === 0) year++;
-  }
-  return out;
-}
 
 function Dashboard() {
   const api = useApi();
@@ -35,7 +23,8 @@ function Dashboard() {
   const [programs, setPrograms] = useState<ProgramRow[]>([]);
   const [programId, setProgramId] = useState("");
   const [name, setName] = useState("");
-  const [intake, setIntake] = useState("");
+  const [term, setTerm] = useState(() => defaultIntake().term);
+  const [year, setYear] = useState(() => defaultIntake().year);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -80,8 +69,13 @@ function Dashboard() {
   async function create(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
+    const intake = joinIntake(term, year);
+    if (intake.error) {
+      setError(intake.error);
+      return;
+    }
     try {
-      const row = await api<ApplicationRow>("/applications", json("POST", { applicantName: name.trim(), intake: intake.trim() || undefined, programId }));
+      const row = await api<ApplicationRow>("/applications", json("POST", { applicantName: name.trim(), intake: intake.value, programId }));
       router.push(`/applications/${row.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create");
@@ -106,11 +100,7 @@ function Dashboard() {
               {programs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select></div>
           <div><label>Applicant name</label><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" required /></div>
-          <div><label>Intake</label>
-            <select value={intake} onChange={(e) => setIntake(e.target.value)}>
-              <option value="">Not set</option>
-              {upcomingIntakes().map((t) => <option key={t} value={t}>{t}</option>)}
-            </select></div>
+          <IntakeFields term={term} year={year} onChange={(t, y) => { setTerm(t); setYear(y); }} />
           <div className="fit"><button className="btn primary" type="submit" disabled={programs.length === 0}>Create</button></div>
         </form>
       </div>
