@@ -37,7 +37,7 @@ function withNameCheck<T extends { extracted: unknown }>(row: T, applicantName: 
   return { ...row, holderName: read ? (ex.holderName ?? null) : null, nameCheck: read ? nameMatch(applicantName, ex.holderName) : null };
 }
 
-async function effectiveFacts(app: { id: string; facts: Facts; applicantName: string }): Promise<Facts> {
+async function effectiveFacts(app: { id: string; facts: Facts; applicantName: string; intake: string | null }): Promise<Facts> {
   const rows = await getDb().select({ type: documents.type, filename: documents.filename, extracted: documents.extracted }).from(documents).where(eq(documents.applicationId, app.id));
   const types = rows.map((r) => r.type as DocType);
   const documentNames = rows.flatMap((r) => {
@@ -51,6 +51,7 @@ async function effectiveFacts(app: { id: string; facts: Facts; applicantName: st
     documents: received,
     letters,
     documentNames,
+    intake: app.intake ?? undefined,
     statement: received.includes("statement") ? { wordCount: app.facts.statement?.wordCount } : undefined,
   };
 }

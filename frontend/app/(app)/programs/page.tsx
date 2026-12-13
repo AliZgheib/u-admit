@@ -230,6 +230,15 @@ function Settings() {
           <div className="body">
             <div className="field" style={{ maxWidth: 260 }}><label>Oldest accepted result (months)</label>
               <input type="number" value={c.english.maxAgeMonths} onChange={(e) => upd({ english: { ...c.english, maxAgeMonths: num(e.target.value) } })} /></div>
+            <label className="inline"><input type="checkbox" checked={c.english.validAtTermStart} onChange={(e) => upd({ english: { ...c.english, validAtTermStart: e.target.checked } })} /> The result must still be valid when the applicant&apos;s term starts</label>
+            {c.english.validAtTermStart && (
+              <div className="row" style={{ margin: "10px 0 14px" }}>
+                {(["winter", "summer", "fall"] as const).map((t) => (
+                  <div key={t}><label>{t[0].toUpperCase() + t.slice(1)} term starts in month (1 to 12)</label>
+                    <input type="number" min={1} max={12} value={c.termStartMonth[t]} onChange={(e) => upd({ termStartMonth: { ...c.termStartMonth, [t]: num(e.target.value) } })} /></div>
+                ))}
+              </div>
+            )}
             <table>
               <thead><tr><th>Test</th><th>Accepted</th><th>Minimum overall</th><th>Minimum for any single part</th><th>Parts allowed at that minimum</th></tr></thead>
               <tbody>

@@ -4,6 +4,7 @@ import {
   type DocType,
   type ProgramConfig,
 } from "../config/program-config.js";
+import { parseIntake } from "./intake.js";
 import type { Course, EnglishResult, Evaluation, Facts, RuleResult, Status } from "./types.js";
 
 const lc = (s: string) => s.toLowerCase();
@@ -173,8 +174,13 @@ function englishRule(cfg: ProgramConfig, facts: Facts, asOf: Date): RuleResult {
       const s = cfg.english.tests[t];
       return `${TEST_NAME[t]} ${s.minOverall}`;
     })
-    .join(" or ");
+    .join(" or ") + (cfg.english.validAtTermStart ? ", still valid when the term starts" : "");
   if (!facts.english.length) return result({ id: "english", label: "English proficiency", rule, status: "missing", value: "no test result" });
+  // A result must still be valid on the first day of the applicant's term, not only today.
+  const intake = parseIntake(facts.intake);
+  const termStart = cfg.english.validAtTermStart && intake
+    ? new Date(intake.year, cfg.termStartMonth[intake.term.toLowerCase() as keyof ProgramConfig["termStartMonth"]] - 1, 1)
+    : null;
   const notes: string[] = [];
   let met: EnglishResult | undefined;
   for (const r of facts.english) {
@@ -183,9 +189,11 @@ function englishRule(cfg: ProgramConfig, facts: Facts, asOf: Date): RuleResult {
       notes.push(`${TEST_NAME[r.test]} is not an accepted test.`);
       continue;
     }
-    const age = monthsBetween(new Date(r.testDate), asOf);
+    const age = monthsBetween(new Date(r.testDate), termStart ?? asOf);
     if (age > cfg.english.maxAgeMonths) {
-      notes.push(`${TEST_NAME[r.test]} from ${r.testDate} is older than ${cfg.english.maxAgeMonths} months.`);
+      notes.push(termStart
+        ? `${TEST_NAME[r.test]} from ${r.testDate} will be older than ${cfg.english.maxAgeMonths} months when ${facts.intake} starts.`
+        : `${TEST_NAME[r.test]} from ${r.testDate} is older than ${cfg.english.maxAgeMonths} months.`);
       continue;
     }
     if (r.overall < s.minOverall) {
@@ -209,6 +217,11 @@ function englishRule(cfg: ProgramConfig, facts: Facts, asOf: Date): RuleResult {
     met = met ?? r;
   }
   const value = facts.english.map((r) => `${TEST_NAME[r.test]} ${r.overall}`).join(", ");
+  // Passing today is not enough when the program checks the term start and the intake is unknown.
+  if (met && cfg.english.validAtTermStart && !termStart) {
+    notes.push("Set the intake to check that the result is still valid when the term starts.");
+    return result({ id: "english", label: "English proficiency", rule, status: "unclear", value, notes });
+  }
   return result({ id: "english", label: "English proficiency", rule, status: met ? "met" : "concern", value, notes });
 }
 

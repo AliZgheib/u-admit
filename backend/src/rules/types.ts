@@ -36,6 +36,8 @@ export interface Facts {
   english: EnglishResult[];
   statement?: { wordCount?: number }; // present when a statement was uploaded. The count is optional
   letters: object[]; // one entry per uploaded letter. Only the count is used
+  // The application's intake, such as "Fall 2027". Filled in by the server, never typed in.
+  intake?: string;
   // Filled in by the server from the uploaded files, never typed in. One entry per file that was read.
   documentNames?: { type: DocType; filename: string; holderName: string | null; status: "match" | "mismatch" | "unknown" }[];
 }

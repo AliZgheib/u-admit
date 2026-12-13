@@ -34,6 +34,7 @@ const facts: Facts = {
   ],
   statement: { wordCount: 640 },
   letters: [{}, {}],
+  intake: "Fall 2027",
 };
 
 const asOf = new Date("2026-12-11");
@@ -175,9 +176,36 @@ test("settings: a program saved before a setting existed gets the default, which
   assert.equal(readConfig(saved).english.tests.ielts.maxAtMin, null);
 });
 
-test("english: results older than the allowed age are not accepted", () => {
-  const e = evaluate(DEFAULT_CONFIG, facts, new Date("2029-01-01"));
+test("english: with the term-start check off, results older than the allowed age today are not accepted", () => {
+  const e = evaluate(withCfg((c) => (c.english.validAtTermStart = false)), facts, new Date("2029-01-01"));
   assert.equal(get(e, "english").status, "concern");
+});
+
+// The general admissions page: "Tests must be valid at the beginning of the term".
+test("english: a result valid today but older than 24 months when Fall 2028 starts is not accepted", () => {
+  const r = get(evaluate(DEFAULT_CONFIG, { ...facts, intake: "Fall 2028" }, asOf), "english");
+  assert.equal(r.status, "concern");
+  assert.match(r.notes.join(" "), /IELTS from 2026-05-06 will be older than 24 months when Fall 2028 starts/);
+});
+
+test("english: the same result is accepted for Winter 2027", () => {
+  assert.equal(get(evaluate(DEFAULT_CONFIG, { ...facts, intake: "Winter 2027" }, asOf), "english").status, "met");
+});
+
+test("english: with no intake, a passing result needs review", () => {
+  const r = get(evaluate(DEFAULT_CONFIG, { ...facts, intake: undefined }, asOf), "english");
+  assert.equal(r.status, "unclear");
+  assert.match(r.notes.join(" "), /Set the intake/);
+});
+
+test("settings: a program saved before the term-start check measures to today, as before", () => {
+  const saved = structuredClone(DEFAULT_CONFIG);
+  Reflect.deleteProperty(saved.english, "validAtTermStart");
+  Reflect.deleteProperty(saved, "termStartMonth");
+  const cfg = readConfig(saved);
+  assert.equal(cfg.english.validAtTermStart, false);
+  assert.deepEqual(cfg.termStartMonth, { winter: 1, summer: 5, fall: 9 });
+  assert.equal(get(evaluate(cfg, { ...facts, intake: undefined }, asOf), "english").status, "met");
 });
 
 test("english: no result at all is missing", () => {

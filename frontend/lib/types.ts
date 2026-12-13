@@ -47,9 +47,10 @@ export interface ProgramConfig {
   average: { minPercent: number; minGpa4: number };
   csGrades: { threshold: number; maxBelow: number; csCodePrefixes: string[]; retakePolicy: "latest" | "best" | "all" };
   coreCourses: { minPercent: number; maxMissing: number; categories: { id: string; label: string; keywords: string[] }[] };
-  english: { maxAgeMonths: number; tests: Record<TestKey, EnglishSetting> };
+  english: { maxAgeMonths: number; validAtTermStart: boolean; tests: Record<TestKey, EnglishSetting> };
   letters: { minCount: number };
   statement: { minWords: number };
+  termStartMonth: { winter: number; summer: number; fall: number }; // 1 to 12
 }
 
 export interface Course {

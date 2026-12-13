@@ -28,6 +28,7 @@ export const DOC_LABELS: Record<DocType, string> = {
 
 // required: must be present. optional: may be present. off: not asked for.
 const requirement = z.enum(["required", "optional", "off"]);
+const month = z.number().int().min(1).max(12);
 
 const englishTest = z.object({
   enabled: z.boolean(),
@@ -83,6 +84,8 @@ export const programConfigSchema = z.object({
   english: z.object({
     // Results older than this are not accepted.
     maxAgeMonths: z.number().int().min(1),
+    // Measure that age to the start of the applicant's term instead of to today. Needs the intake.
+    validAtTermStart: z.boolean().default(false),
     tests: z.object({
       ielts: englishTest,
       toefl: englishTest,
@@ -97,6 +100,10 @@ export const programConfigSchema = z.object({
   statement: z.object({
     minWords: z.number().int().min(0),
   }),
+  // The month each intake term starts (1 to 12). A term is taken to start on the 1st.
+  termStartMonth: z
+    .object({ winter: month, summer: month, fall: month })
+    .default({ winter: 1, summer: 5, fall: 9 }),
 });
 
 export type ProgramConfig = z.infer<typeof programConfigSchema>;
@@ -167,6 +174,7 @@ export const DEFAULT_CONFIG: ProgramConfig = {
   },
   english: {
     maxAgeMonths: 24,
+    validAtTermStart: true, // "Tests must be valid at the beginning of the term" (general admissions page)
     tests: {
       ielts: { enabled: true, minOverall: 6.5, minBand: 6.0, maxAtMin: 1 }, // "no more than one band score of 6.0"
       toefl: { enabled: true, minOverall: 92, minBand: 23, maxAtMin: null }, // "a minimum of 23 in each band"
@@ -176,4 +184,5 @@ export const DEFAULT_CONFIG: ProgramConfig = {
   },
   letters: { minCount: 2 },
   statement: { minWords: 0 },
+  termStartMonth: { winter: 1, summer: 5, fall: 9 }, // default, confirm with the Academic Calendar
 };
