@@ -7,11 +7,11 @@ export default function IntakeFields({ term, year, onChange }: { term: string; y
   const { min, max } = intakeYearRange();
   return (
     <>
-      <div><label>Intake term</label>
+      <div className="intake-term"><label>Intake term</label>
         <select value={term} required onChange={(e) => onChange(e.target.value, year)}>
           {TERMS.map((t) => <option key={t} value={t}>{t}</option>)}
         </select></div>
-      <div><label>Intake year</label>
+      <div className="intake-year"><label>Intake year</label>
         <input type="number" inputMode="numeric" min={min} max={max} step={1} value={year} required onChange={(e) => onChange(term, e.target.value)} /></div>
     </>
   );

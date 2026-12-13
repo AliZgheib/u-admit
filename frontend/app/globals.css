@@ -361,3 +361,6 @@ tr.clickable:hover td { background: #f6f8fb; }
 .name-btn { background: none; border: 0; padding: 0; font: inherit; font-weight: 550; color: var(--ink); cursor: pointer; text-align: left; }
 tr.clickable:hover .name-btn, .name-btn:focus-visible { color: var(--blue); }
 .name-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 2px; }
+/* The intake term and year only need a little room. */
+.row > .intake-term { flex: 0 0 120px; min-width: 0; }
+.row > .intake-year { flex: 0 0 90px; min-width: 0; }

@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useConfirm } from "@/components/Confirm";
 import IntakeFields from "@/components/IntakeFields";
+import RowMenu from "@/components/RowMenu";
 import { useMe } from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
 import { defaultIntake, joinIntake } from "@/lib/intake";
@@ -122,11 +122,11 @@ function Dashboard() {
           <div className="empty">No applications with this status.</div>
         ) : (
           <table>
-            <thead><tr><th>Applicant</th><th>Program</th><th>Intake</th><th>Status</th><th>Last evaluation</th><th>Updated</th><th></th></tr></thead>
+            <thead><tr><th>Applicant</th><th>Program</th><th>Intake</th><th>Status</th><th>Last evaluation</th><th>Updated</th>{isAdmin && <th />}</tr></thead>
             <tbody>
               {shown.map((a) => (
-                <tr key={a.id}>
-                  <td><b>{a.applicantName}</b></td>
+                <tr key={a.id} className="clickable" onClick={() => router.push(`/applications/${a.id}`)}>
+                  <td><button className="name-btn" onClick={(e) => { e.stopPropagation(); router.push(`/applications/${a.id}`); }}>{a.applicantName}</button></td>
                   <td>{a.programName}</td>
                   <td>{a.intake ?? ""}</td>
                   <td><span className={`pill ${a.status}`}>{STATUS_LABEL[a.status]}</span></td>
@@ -145,10 +145,16 @@ function Dashboard() {
                     )}
                   </td>
                   <td>{new Date(a.updatedAt).toLocaleDateString()}</td>
-                  <td style={{ whiteSpace: "nowrap" }}>
-                    <Link className="btn" href={`/applications/${a.id}`}>Open</Link>
-                    {isAdmin && <button className="btn danger" style={{ marginLeft: 8 }} onClick={() => remove(a)}>Delete</button>}
-                  </td>
+                  {isAdmin && (
+                    <td style={{ textAlign: "right" }} onClick={(e) => e.stopPropagation()}>
+                      <RowMenu
+                        label={`Actions for ${a.applicantName}`}
+                        items={[
+                          { label: "Delete", danger: true, onSelect: () => remove(a) },
+                        ]}
+                      />
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
