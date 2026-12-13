@@ -4,7 +4,7 @@ import { z } from "zod";
 import { actorOf, requireAdmin, requireStaff } from "./auth.js";
 import { getDb } from "./db/client.js";
 import { applications, auditLog, decisions, documents, evaluations, programs, reviewerFeedback } from "./db/schema.js";
-import { DEFAULT_CONFIG, programConfigSchema } from "./config/program-config.js";
+import { NEW_PROGRAM_CONFIG, programConfigSchema } from "./config/program-config.js";
 import multer from "multer";
 import { DOC_TYPES, type DocType } from "./config/program-config.js";
 import { EXTRACTABLE, ExtractError, extractFromDocument } from "./extract.js";
@@ -80,7 +80,7 @@ router.post("/programs", requireAdmin, wrap(async (req, res) => {
     res.status(400).json({ error: "Unknown program" });
     return;
   }
-  const config = { ...(source?.config ?? DEFAULT_CONFIG), programName: body.data.name };
+  const config = { ...(source?.config ?? NEW_PROGRAM_CONFIG), programName: body.data.name };
   const actor = actorOf(res).userId;
   const [row] = await getDb().insert(programs).values({ orgId, name: body.data.name, config, updatedBy: actor }).returning();
   await audit(actor, "program.create", "program", row.id, { copiedFrom: source?.id ?? null });

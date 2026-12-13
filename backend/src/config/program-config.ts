@@ -68,7 +68,8 @@ export const programConfigSchema = z.object({
     identity: requirement,
   }),
   degree: z.object({
-    minYears: z.number().int().min(1).max(8),
+    // 0 = no minimum length.
+    minYears: z.number().int().min(0).max(8),
     relatedFields: z.array(z.string().min(1)),
   }),
   average: z.object({
@@ -145,9 +146,11 @@ export type ProgramConfig = z.infer<typeof programConfigSchema>;
 // default keeps the old behaviour, so a saved program only changes when an admin changes it.
 export const readConfig = (raw: unknown): ProgramConfig => programConfigSchema.parse(raw);
 
-// Defaults for the Master of Applied Computing at the University of Windsor, from the public
-// admission page where it states a figure. Every value here is editable by an admin.
-// Values the page does not state (marked "default") are starting points to confirm with a reviewer.
+// The Master of Applied Computing at the University of Windsor, from the public admission page where it
+// states a figure. This is the one program the tool was built around. The tests use it as their example, and
+// it is NOT the starting point for a new program (see NEW_PROGRAM_CONFIG).
+// Every value here is editable by an admin. Values the page does not state (marked "default") are starting
+// points to confirm with a reviewer.
 export const DEFAULT_CONFIG: ProgramConfig = {
   programName: "Master of Applied Computing (MAC)",
   documents: {
@@ -240,4 +243,42 @@ export const DEFAULT_CONFIG: ProgramConfig = {
   letters: { minCount: 2 },
   statement: { minWords: 0 },
   termStartMonth: { winter: 1, summer: 5, fall: 9 }, // default, confirm with the Academic Calendar
+};
+
+// The starting point for a new program: no document is asked for and nothing is assumed about the subject. An empty list or a 0 means "not checked", so the admin turns on
+// and fills in only what the program asks for.
+export const NEW_PROGRAM_CONFIG: ProgramConfig = {
+  programName: "New program", // replaced by the name the admin types
+  documents: {
+    transcript: "off",
+    degree_certificate: "off",
+    statement: "off",
+    english_test: "off",
+    french_test: "off",
+    reference_letter: "off",
+    resume: "off",
+    identity: "off",
+  },
+  degree: { minYears: 0, relatedFields: [] },
+  average: { minPercent: 0, minGpa4: 0, lastThreeYearsPercent: null },
+  csGrades: { threshold: 0, maxBelow: 0, csCodePrefixes: [], retakePolicy: "latest" },
+  backlogs: { maxAllowed: null },
+  coreCourses: { minPercent: 0, maxMissing: 0, categories: [] },
+  english: {
+    maxAgeMonths: 24,
+    validAtTermStart: false,
+    exemption: { countries: [], countriesIfTaughtInEnglish: [], withinYears: 2 },
+    tests: {
+      ielts: { enabled: false, minOverall: 0, minBand: null, maxAtMin: null },
+      toefl: { enabled: false, minOverall: 0, minBand: null, maxAtMin: null },
+      duolingo: { enabled: false, minOverall: 0, minBand: null, maxAtMin: null },
+      pearson: { enabled: false, minOverall: 0, minBand: null, maxAtMin: null },
+      tef: { enabled: false, minOverall: 1, minBand: null, maxAtMin: null },
+      tcf: { enabled: false, minOverall: 1, minBand: null, maxAtMin: null },
+      delf: { enabled: false, minOverall: 1, minBand: null, maxAtMin: null },
+    },
+  },
+  letters: { minCount: 0 },
+  statement: { minWords: 0 },
+  termStartMonth: { winter: 1, summer: 5, fall: 9 },
 };

@@ -60,22 +60,28 @@ function namesRule(facts: Facts): RuleResult[] {
 
 // ---------- degree ----------
 function degreeRule(cfg: ProgramConfig, facts: Facts): RuleResult {
-  const rule = `${cfg.degree.minYears}-year degree in a related field`;
+  // No accepted fields listed means any field is fine. A minimum length of 0 means no length is required.
+  const anyField = cfg.degree.relatedFields.length === 0;
+  const needsYears = cfg.degree.minYears > 0;
+  const rule = `${needsYears ? `${cfg.degree.minYears}-year degree` : "Degree"}${anyField ? "" : " in a related field"}`;
   const d = facts.degree;
   if (!d) return result({ id: "degree", label: "Degree", rule, status: "missing", value: "no degree information" });
   const notes: string[] = [];
   const years = d.programYears;
-  const related = cfg.degree.relatedFields.some((f) => lc(d.field).includes(lc(f)));
+  const related = anyField || cfg.degree.relatedFields.some((f) => lc(d.field).includes(lc(f)));
   if (!related) notes.push(`Field "${d.field}" is not in the list of related fields.`);
-  if (years === undefined) notes.push("The document does not state the program length. Enter it if you can confirm it.");
-  else if (years < cfg.degree.minYears) notes.push(`Counted as ${years} years, below the ${cfg.degree.minYears} required.`);
-  const ok = related && years !== undefined && years >= cfg.degree.minYears;
+  if (needsYears) {
+    if (years === undefined) notes.push("The document does not state the program length. Enter it if you can confirm it.");
+    else if (years < cfg.degree.minYears) notes.push(`Counted as ${years} years, below the ${cfg.degree.minYears} required.`);
+  }
+  const lengthOk = !needsYears || (years !== undefined && years >= cfg.degree.minYears);
+  const ok = related && lengthOk;
   return result({
     id: "degree",
     label: "Degree",
     rule,
     // A degree in the right field with no stated length is unknown, not a failure.
-    status: ok ? "met" : related && years === undefined ? "unclear" : "concern",
+    status: ok ? "met" : related && needsYears && years === undefined ? "unclear" : "concern",
     value: `${lc(d.title).includes(lc(d.field)) ? d.title : `${d.title}, ${d.field}`}, ${years === undefined ? "length not stated" : `${years} years`}`,
     notes,
   });
@@ -358,7 +364,12 @@ export function evaluate(cfg: ProgramConfig, facts: Facts, asOf: Date = new Date
     ...namesRule(facts),
     ...when(asked("statement", !!facts.statement), [statementRule(cfg, facts)]),
     ...when(asked("degree_certificate", !!facts.degree), [degreeRule(cfg, facts)]),
-    ...when(asked("transcript", !!facts.transcript), [averageRule(cfg, facts), csGradesRule(cfg, facts), ...backlogsRule(cfg, facts), coreCoursesRule(cfg, facts)]),
+    // A transcript check that is not set up (no minimum average, no main-subject prefixes, no core courses) is left out.
+    ...when(asked("transcript", !!facts.transcript), [
+      ...(cfg.average.minPercent > 0 || cfg.average.minGpa4 > 0 ? [averageRule(cfg, facts)] : []),
+      ...(cfg.csGrades.csCodePrefixes.length > 0 ? [csGradesRule(cfg, facts), ...backlogsRule(cfg, facts)] : []),
+      ...(cfg.coreCourses.categories.length > 0 ? [coreCoursesRule(cfg, facts)] : []),
+    ]),
     // The country exemption is for the English test only.
     ...when(asked("english_test", gave("english")), [languageRule(cfg, facts, asOf, exemption, "english")]),
     ...when(asked("french_test", gave("french")), [languageRule(cfg, facts, asOf, null, "french")]),
