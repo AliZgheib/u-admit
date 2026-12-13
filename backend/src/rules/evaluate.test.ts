@@ -208,7 +208,15 @@ test("letters: asking for three flags two, asking for two is met", () => {
 test("documents: a missing required document is reported, an optional one is not", () => {
   const e = evaluate(DEFAULT_CONFIG, { ...facts, documents: ["transcript", "statement", "english_test", "reference_letter"] }, asOf);
   assert.equal(get(e, "doc_degree_certificate").status, "missing");
-  assert.equal(e.results.find((r) => r.id === "doc_resume"), undefined);
+  assert.equal(get(e, "doc_resume").status, "missing"); // the MAC page asks for a resume
+  assert.equal(e.results.find((r) => r.id === "doc_identity"), undefined);
+});
+
+test("english: TOEFL 100 with one part at 22 is below the 23 per part", () => {
+  const f: Facts = { ...facts, english: [{ test: "toefl", overall: 100, bands: { listening: 22, reading: 26, writing: 25, speaking: 27 }, testDate: "2026-05-06" }] };
+  const r = get(evaluate(DEFAULT_CONFIG, f, asOf), "english");
+  assert.equal(r.status, "concern");
+  assert.match(r.notes.join(" "), /listening 22 below 23/);
 });
 
 test("documents: switching a document off removes it from the checklist", () => {

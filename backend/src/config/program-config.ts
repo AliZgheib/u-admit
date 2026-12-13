@@ -116,7 +116,7 @@ export const DEFAULT_CONFIG: ProgramConfig = {
     statement: "required",
     english_test: "required",
     reference_letter: "required",
-    resume: "optional", // default
+    resume: "required", // "Resume" (Graduate Studies MAC page)
     identity: "optional", // default
     recognition_letter: "optional", // default
   },
@@ -169,7 +169,7 @@ export const DEFAULT_CONFIG: ProgramConfig = {
     maxAgeMonths: 24,
     tests: {
       ielts: { enabled: true, minOverall: 6.5, minBand: 6.0, maxAtMin: 1 }, // "no more than one band score of 6.0"
-      toefl: { enabled: true, minOverall: 92, minBand: null, maxAtMin: null },
+      toefl: { enabled: true, minOverall: 92, minBand: 23, maxAtMin: null }, // "a minimum of 23 in each band"
       duolingo: { enabled: true, minOverall: 120, minBand: null, maxAtMin: null },
       pearson: { enabled: true, minOverall: 65, minBand: null, maxAtMin: null }, // "Minimum Pearson: 65"
     },
