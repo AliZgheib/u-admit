@@ -60,6 +60,8 @@ export const programConfigSchema = z.object({
     // Used when the transcript reports a GPA out of 4.0 instead of a percentage: the lowest GPA
     // that counts as meeting the minimum average. Universities convert differently, so an admin sets it.
     minGpa4: z.number().min(0).max(4),
+    // A second route: at least this average (%) over the last three years. null = not offered.
+    lastThreeYearsPercent: z.number().min(0).max(100).nullable().default(null),
   }),
   csGrades: z.object({
     threshold: z.number().min(0).max(100),
@@ -139,7 +141,9 @@ export const DEFAULT_CONFIG: ProgramConfig = {
       "mathematics",
     ],
   },
-  average: { minPercent: 70, minGpa4: 3.0 }, // minGpa4 is a default to confirm with a reviewer
+  // "a minimum major average of 70% or an average of 77% or better in the last 3 years of study".
+  // minGpa4 is a default to confirm with a reviewer.
+  average: { minPercent: 70, minGpa4: 3.0, lastThreeYearsPercent: 77 },
   csGrades: {
     threshold: 70,
     maxBelow: 4, // "fewer than 5"

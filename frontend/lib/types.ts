@@ -44,7 +44,7 @@ export interface ProgramConfig {
   programName: string;
   documents: Record<DocType, Requirement>;
   degree: { minYears: number; relatedFields: string[] };
-  average: { minPercent: number; minGpa4: number };
+  average: { minPercent: number; minGpa4: number; lastThreeYearsPercent: number | null }; // null = route not offered
   csGrades: { threshold: number; maxBelow: number; csCodePrefixes: string[]; retakePolicy: "latest" | "best" | "all" };
   coreCourses: { minPercent: number; maxMissing: number; categories: { id: string; label: string; keywords: string[] }[] };
   english: { maxAgeMonths: number; validAtTermStart: boolean; tests: Record<TestKey, EnglishSetting> };
@@ -72,7 +72,7 @@ export interface EnglishResult {
 export interface Facts {
   documents: DocType[]; // filled in by the server from the uploads
   degree?: { title: string; field: string; programYears?: number; sourceDocId?: string };
-  transcript?: { average?: { value: number; scale: "percent" | "gpa4" }; courses: Course[]; sourceDocId?: string };
+  transcript?: { average?: { value: number; scale: "percent" | "gpa4" }; lastThreeYearsAverage?: number; courses: Course[]; sourceDocId?: string };
   english: EnglishResult[];
   statement?: { wordCount?: number };
   letters: object[];

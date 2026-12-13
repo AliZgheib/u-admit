@@ -77,26 +77,29 @@ function degreeRule(cfg: ProgramConfig, facts: Facts): RuleResult {
 // ---------- average ----------
 function averageRule(cfg: ProgramConfig, facts: Facts): RuleResult {
   const avg = facts.transcript?.average;
-  const rule = avg?.scale === "gpa4"
+  const alt = cfg.average.lastThreeYearsPercent;
+  const last3 = facts.transcript?.lastThreeYearsAverage;
+  const main = avg?.scale === "gpa4"
     ? `GPA of at least ${cfg.average.minGpa4} out of 4.0 (the program's equivalent of ${cfg.average.minPercent}%)`
     : `Average of at least ${cfg.average.minPercent}%`;
-  if (!avg) return result({ id: "average", label: "Academic average", rule, status: "missing", value: "no average found" });
-  if (avg.scale === "percent") {
-    return result({
-      id: "average",
-      label: "Academic average",
-      rule,
-      status: avg.value >= cfg.average.minPercent ? "met" : "concern",
-      value: `${avg.value}%`,
-    });
+  const base = { id: "average", label: "Academic average", rule: alt === null ? main : `${main}, or at least ${alt}% over the last three years` };
+  // The second route: a strong last three years can make up for a lower overall average.
+  const byLast3 = alt !== null && last3 !== undefined && last3 >= alt;
+  const last3Text = last3 === undefined ? "last three years not entered" : `${last3}% over the last three years`;
+  if (!avg) {
+    return byLast3
+      ? result({ ...base, status: "met", value: last3Text })
+      : result({ ...base, status: "missing", value: "no average found" });
   }
-  return result({
-    id: "average",
-    label: "Academic average",
-    rule,
-    status: avg.value >= cfg.average.minGpa4 ? "met" : "concern",
-    value: `GPA ${avg.value} of 4.0`,
-  });
+  const value = avg.scale === "percent" ? `${avg.value}%` : `GPA ${avg.value} of 4.0`;
+  const overallMet = avg.scale === "percent" ? avg.value >= cfg.average.minPercent : avg.value >= cfg.average.minGpa4;
+  if (overallMet) return result({ ...base, status: "met", value });
+  if (alt === null) return result({ ...base, status: "concern", value });
+  if (byLast3) return result({ ...base, status: "met", value: `${value}; ${last3Text}`, notes: [`Met through the last three years (at least ${alt}%).`] });
+  if (last3 === undefined) {
+    return result({ ...base, status: "unclear", value: `${value}; ${last3Text}`, notes: [`The overall average is below the minimum. Enter the average over the last three years to check the ${alt}% route.`] });
+  }
+  return result({ ...base, status: "concern", value: `${value}; ${last3Text}`, notes: [`Below ${alt}% over the last three years too.`] });
 }
 
 // ---------- course attempts ----------

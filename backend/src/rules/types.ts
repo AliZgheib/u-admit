@@ -30,6 +30,7 @@ export interface Facts {
   transcript?: {
     // The overall average as the transcript states it: a percentage, or a GPA out of 4.0.
     average?: { value: number; scale: "percent" | "gpa4" };
+    lastThreeYearsAverage?: number; // percent, entered by staff when the overall average falls short
     courses: Course[];
     sourceDocId?: string;
   };

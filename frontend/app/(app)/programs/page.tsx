@@ -176,6 +176,7 @@ function Settings() {
               <div><label>Minimum degree length (years)</label><input type="number" value={c.degree.minYears} onChange={(e) => upd({ degree: { ...c.degree, minYears: num(e.target.value) } })} /></div>
               <div><label>Minimum average (%)</label><input type="number" value={c.average.minPercent} onChange={(e) => upd({ average: { ...c.average, minPercent: num(e.target.value) } })} /></div>
               <div><label>Same minimum as a GPA out of 4.0</label><input type="number" step="0.1" value={c.average.minGpa4} onChange={(e) => upd({ average: { ...c.average, minGpa4: num(e.target.value) } })} /></div>
+              <div><label>Or this average over the last three years (%)</label><input type="number" value={c.average.lastThreeYearsPercent ?? ""} placeholder="not offered" onChange={(e) => upd({ average: { ...c.average, lastThreeYearsPercent: e.target.value.trim() === "" ? null : num(e.target.value) } })} /></div>
             </div>
             <div className="field" style={{ marginTop: 12 }}><label>Accepted fields of study (comma separated)</label>
               <textarea rows={2} value={c.degree.relatedFields.join(", ")} onChange={(e) => upd({ degree: { ...c.degree, relatedFields: list(e.target.value) } })} />

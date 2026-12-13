@@ -215,7 +215,10 @@ function Page_() {
                 <div><label>Reported as</label>
                   <select value={tr.average?.scale ?? "percent"} onChange={(e) => set({ transcript: { ...tr, average: tr.average ? { ...tr.average, scale: e.target.value as "percent" | "gpa4" } : undefined } })}>
                     <option value="percent">Percentage</option><option value="gpa4">GPA out of 4.0</option></select></div>
+                <div><label>Average over the last three years (%)</label>
+                  <input type="number" step="0.01" value={tr.lastThreeYearsAverage ?? ""} onChange={(e) => set({ transcript: { ...tr, lastThreeYearsAverage: num(e.target.value) } })} /></div>
               </div>
+              <p className="hint">Only needed when the overall average is below the minimum and the program accepts a last-three-years average.</p>
               <div className="courses-line">
                 <span className="hint">
                   {tr.courses.length === 0
