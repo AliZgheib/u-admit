@@ -308,7 +308,7 @@ function Page_() {
                   <input type="number" step="0.01" value={tr.lastYearsAverage ?? ""} onChange={(e) => set({ transcript: { ...tr, lastYearsAverage: num(e.target.value) } })} /></div>
                 )}
               </div>
-              {lastYears !== null && <p className="hint">Only needed when the overall average is below the minimum. This program also accepts a strong average over the final years.</p>}
+              <p className="hint">Leave an average empty when the transcript does not state it: UAdmit computes it from the course grades{lastYears !== null ? ", and the final years from each course's year of study" : ""}.{lastYears !== null ? " This program also accepts a strong average over the final years, which only matters when the overall average is below the minimum." : ""}</p>
               <div className="courses-line">
                 <span className="hint">
                   {tr.courses.length === 0

@@ -114,8 +114,9 @@ test("average: a program saved with the old three-year setting keeps three years
   assert.match(get(evaluate(read, averages(68, 79), asOf), "average").rule, /77% over the last 3 years$/);
 });
 
-test("average: no average entered is missing", () => {
-  const f: Facts = { ...facts, transcript: { ...facts.transcript!, average: undefined } };
+// With graded courses the average is computed instead (average.test.ts), so this transcript has none.
+test("average: no average stated and no graded course is missing", () => {
+  const f: Facts = { ...facts, transcript: { average: undefined, courses: [course("CSCI250", "Introduction to Programming", null, "withdrawn")] } };
   assert.equal(get(evaluate(DEFAULT_CONFIG, f, asOf), "average").status, "missing");
 });
 

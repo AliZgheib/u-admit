@@ -101,10 +101,57 @@ function degreeRule(cfg: ProgramConfig, facts: Facts): RuleResult {
 }
 
 // ---------- average ----------
+// FR-04: when the transcript states no overall average, and staff typed no average over the final years, they
+// are computed from the course grades. The method (agreed 14 Dec, docs/programs.md): every graded attempt with a
+// percentage, retakes counted as the program's retake setting says, weighted by credits when every counted course
+// shows them, rounded to one decimal place. The rounded value is the one compared, as the reviewer sees it.
+interface Computed {
+  value: number;
+  note: string;
+}
+
+const RETAKES = { latest: "the latest attempt at a retaken course counts", best: "the best attempt at a retaken course counts", all: "every attempt counts" } as const;
+
+function averageOf(counted: Course[], what: string, policy: ProgramConfig["mainSubject"]["retakePolicy"], leftOut: number): Computed | null {
+  if (!counted.length) return null;
+  const credits = counted.reduce((sum, c) => sum + (c.credits ?? 0), 0);
+  const weighted = counted.every((c) => c.credits !== undefined) && credits > 0;
+  const total = counted.reduce((sum, c) => sum + (c.percent ?? 0) * (weighted ? c.credits! : 1), 0);
+  const value = Math.round((total / (weighted ? credits : counted.length) + Number.EPSILON) * 10) / 10;
+  const how = weighted ? "weighted by credits" : "not weighted, as not every course shows its credits";
+  const skipped = leftOut ? ` ${leftOut} course${leftOut === 1 ? "" : "s"} graded without a percentage ${leftOut === 1 ? "is" : "are"} left out.` : "";
+  return { value, note: `Computed from ${counted.length} course grade${counted.length === 1 ? "" : "s"}${what}, ${how}; ${RETAKES[policy]}.${skipped}` };
+}
+
+// Graded courses that show no percentage (a letter or a GPA only) cannot be averaged.
+const ungraded = (courses: Course[]) => courses.filter((c) => c.percent === null && (c.status === "completed" || c.status === "failed")).length;
+
+function computedOverall(courses: Course[], policy: ProgramConfig["mainSubject"]["retakePolicy"]): Computed | null {
+  const c = averageOf(pickAttempts(courses, policy), "", policy, ungraded(courses));
+  return c && { ...c, note: `${c.note} The transcript states no overall average.` };
+}
+
+// The final years are the last ones the transcript shows, by each course's year of study. Without a year on every
+// counted course they cannot be told apart, so nothing is computed.
+function computedLastYears(courses: Course[], policy: ProgramConfig["mainSubject"]["retakePolicy"], years: number): Computed | null {
+  const counted = pickAttempts(courses, policy);
+  if (!counted.length || counted.some((c) => c.year === undefined)) return null;
+  const last = Math.max(...counted.map((c) => c.year!));
+  const first = Math.max(1, last - years + 1);
+  const span = first === last ? `year ${last}` : `years ${first} to ${last}`;
+  return averageOf(counted.filter((c) => c.year! >= first), ` in ${span}`, policy, 0);
+}
+
 function averageRule(cfg: ProgramConfig, facts: Facts): RuleResult {
-  const avg = facts.transcript?.average;
+  const courses = facts.transcript?.courses ?? [];
+  const policy = cfg.mainSubject.retakePolicy;
+  const computed = facts.transcript?.average ? null : computedOverall(courses, policy);
+  const avg = facts.transcript?.average ?? (computed ? { value: computed.value, scale: "percent" as const } : undefined);
   const alt = cfg.average.lastYearsPercent;
-  const lastN = facts.transcript?.lastYearsAverage;
+  // What staff typed wins over what the courses give.
+  const typedLastN = facts.transcript?.lastYearsAverage;
+  const computedLastN = alt !== null && typedLastN === undefined ? computedLastYears(courses, policy, cfg.average.lastYears) : null;
+  const lastN = typedLastN ?? computedLastN?.value;
   const span = cfg.average.lastYears === 1 ? "the last year" : `the last ${cfg.average.lastYears} years`;
   const main = avg?.scale === "gpa4"
     ? `GPA of at least ${cfg.average.minGpa4} out of 4.0 (the program's equivalent of ${cfg.average.minPercent}%)`
@@ -112,21 +159,24 @@ function averageRule(cfg: ProgramConfig, facts: Facts): RuleResult {
   const base = { id: "average", label: "Academic average", rule: alt === null ? main : `${main}, or at least ${alt}% over ${span}` };
   // The second route: strong final years can make up for a lower overall average.
   const byLastN = alt !== null && lastN !== undefined && lastN >= alt;
-  const lastText = lastN === undefined ? `${span} not entered` : `${lastN}% over ${span}`;
+  const lastText = lastN === undefined ? `${span} not entered` : `${lastN}% over ${span}${computedLastN ? " (computed)" : ""}`;
+  const overallNotes = computed ? [computed.note] : [];
+  const lastNotes = computedLastN ? [computedLastN.note] : [];
   if (!avg) {
     return byLastN
-      ? result({ ...base, status: "met", value: lastText })
+      ? result({ ...base, status: "met", value: lastText, notes: lastNotes })
       : result({ ...base, status: "missing", value: "no average found" });
   }
-  const value = avg.scale === "percent" ? `${avg.value}%` : `GPA ${avg.value} of 4.0`;
+  const value = avg.scale === "percent" ? `${avg.value}%${computed ? " (computed)" : ""}` : `GPA ${avg.value} of 4.0`;
   const overallMet = avg.scale === "percent" ? avg.value >= cfg.average.minPercent : avg.value >= cfg.average.minGpa4;
-  if (overallMet) return result({ ...base, status: "met", value });
-  if (alt === null) return result({ ...base, status: "concern", value });
-  if (byLastN) return result({ ...base, status: "met", value: `${value}; ${lastText}`, notes: [`Met through ${span} (at least ${alt}%).`] });
+  if (overallMet) return result({ ...base, status: "met", value, notes: overallNotes });
+  if (alt === null) return result({ ...base, status: "concern", value, notes: overallNotes });
+  if (byLastN) return result({ ...base, status: "met", value: `${value}; ${lastText}`, notes: [`Met through ${span} (at least ${alt}%).`, ...overallNotes, ...lastNotes] });
   if (lastN === undefined) {
-    return result({ ...base, status: "unclear", value: `${value}; ${lastText}`, notes: [`The overall average is below the minimum. Enter the average over ${span} to check the ${alt}% route.`] });
+    const years = pickAttempts(courses, policy).some((c) => c.year === undefined) ? [`UAdmit computes it when each course has its year of study.`] : [];
+    return result({ ...base, status: "unclear", value: `${value}; ${lastText}`, notes: [`The overall average is below the minimum. Enter the average over ${span} to check the ${alt}% route.`, ...years, ...overallNotes] });
   }
-  return result({ ...base, status: "concern", value: `${value}; ${lastText}`, notes: [`Below ${alt}% over ${span} too.`] });
+  return result({ ...base, status: "concern", value: `${value}; ${lastText}`, notes: [`Below ${alt}% over ${span} too.`, ...overallNotes, ...lastNotes] });
 }
 
 // ---------- course attempts ----------
