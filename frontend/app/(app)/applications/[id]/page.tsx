@@ -339,8 +339,8 @@ function Page_() {
                           <td><input value={c.code} onChange={(e) => setCourse(i, { code: e.target.value })} /></td>
                           <td><input value={c.title} onChange={(e) => setCourse(i, { title: e.target.value })} /></td>
                           <td><input type="number" value={c.percent ?? ""} onChange={(e) => setCourse(i, { percent: num(e.target.value) ?? null })} /></td>
-                          <td><input type="number" min={1} max={8} aria-label="Year of study" value={c.year ?? ""} onChange={(e) => { const n = num(e.target.value); setCourse(i, { year: n !== undefined && Number.isInteger(n) && n >= 1 && n <= 8 ? n : undefined }); }} /></td>
-                          <td><input type="number" min={0} step="0.5" aria-label="Credits" value={c.credits ?? ""} onChange={(e) => { const n = num(e.target.value); setCourse(i, { credits: n !== undefined && n >= 0 ? n : undefined }); }} /></td>
+                          <td><input type="number" min={1} max={8} aria-label="Year of study" style={{ width: 60 }} value={c.year ?? ""} onChange={(e) => { const n = num(e.target.value); setCourse(i, { year: n !== undefined && Number.isInteger(n) && n >= 1 && n <= 8 ? n : undefined }); }} /></td>
+                          <td><input type="number" min={0} step="0.5" aria-label="Credits" style={{ width: 70 }} value={c.credits ?? ""} onChange={(e) => { const n = num(e.target.value); setCourse(i, { credits: n !== undefined && n >= 0 ? n : undefined }); }} /></td>
                           <td><select value={c.status} onChange={(e) => setCourse(i, { status: e.target.value as Course["status"] })}>
                             <option value="completed">completed</option><option value="failed">failed</option><option value="withdrawn">withdrawn</option><option value="in_progress">in progress</option></select></td>
                           <td><button className="btn small" onClick={() => set({ transcript: { ...tr, courses: tr.courses.filter((_, j) => j !== i) } })}>Remove</button></td>
@@ -440,8 +440,8 @@ function Page_() {
                           <div className="check-head"><h3>{r.label}</h3><span className={`pill ${r.status}`}>{STATUS_TEXT[r.status]}</span></div>
                           <div className="check-val">{r.value}</div>
                           <div className="check-rule">Asked: {r.rule}</div>
-                          <Sources list={sources[r.id]} />
                           {r.notes.length > 0 && <ul className="check-notes">{r.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
+                          <Sources list={sources[r.id]} />
                           <div className="verdict">Is this right?
                             <button className={`btn small yes ${verdicts[r.id] === true ? "on" : ""}`} onClick={() => answer(r.id, true)}>Yes</button>
                             <button className={`btn small no ${verdicts[r.id] === false ? "on" : ""}`} onClick={() => answer(r.id, false)}>No</button>

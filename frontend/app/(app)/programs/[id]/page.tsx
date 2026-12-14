@@ -22,6 +22,7 @@ const CHECK_NAMES: Record<string, string> = {
   french: "French tests",
   letters: "Reference letters",
 };
+const order = (id: string) => { const i = Object.keys(CHECK_NAMES).indexOf(id); return i < 0 ? 99 : i; };
 
 const num = (v: string): number => (v.trim() === "" || Number.isNaN(Number(v)) ? 0 : Number(v));
 const list = (v: string) => v.split(",").map((s) => s.trim()).filter(Boolean);
@@ -371,7 +372,8 @@ function Program() {
           <header><h2>Sources</h2></header>
           <div className="body">
             <p className="hint" style={{ margin: "0 0 10px" }}>Where each requirement is published. Each check on the results links to these. They come with the program&apos;s settings and cannot be changed on this page.</p>
-            {Object.entries(c.sources).map(([id, list]) => (
+            {/* In the order the results show the checks; any other key last. */}
+            {Object.entries(c.sources).sort(([a], [b]) => order(a) - order(b)).map(([id, list]) => (
               <div key={id} style={{ marginBottom: 10 }}>
                 <strong>{CHECK_NAMES[id] ?? id}</strong>
                 <Sources list={list} open />
