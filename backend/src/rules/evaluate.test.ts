@@ -207,6 +207,19 @@ test("backlogs: a withdrawn retake does not clear a fail, a failed course outsid
   assert.equal(r.value, "1 not passed later");
 });
 
+// A transcript with no main-subject grades (for example another document uploaded as a transcript) shows no
+// backlog because nothing was read, so it must not appear met.
+test("backlogs: a transcript with no courses is not found, not met", () => {
+  const r = get(evaluate(DEFAULT_CONFIG, { ...facts, transcript: { courses: [] } }, asOf), "failed_courses");
+  assert.equal(r.status, "missing");
+  assert.equal(r.value, "no grades found in the main subject");
+});
+
+test("backlogs: courses only outside the main subject are not found, not met", () => {
+  const r = get(evaluate(DEFAULT_CONFIG, { ...facts, transcript: { courses: [course("HIST101", "World History", 40, "failed")] } }, asOf), "failed_courses");
+  assert.equal(r.status, "missing");
+});
+
 test("backlogs: a program saved before this check does not run it", () => {
   const saved = structuredClone(DEFAULT_CONFIG);
   Reflect.deleteProperty(saved, "failedCourses");

@@ -177,6 +177,8 @@ function failedCoursesRule(cfg: ProgramConfig, facts: Facts): RuleResult[] {
   for (const c of courses) {
     if ((c.status === "completed" || c.status === "failed") && prefixes.some((p) => lc(c.code).startsWith(p))) last.set(c.code, c);
   }
+  // No graded main-subject course to look at is not the same as none failed.
+  if (!last.size) return [result({ id: "failed_courses", label: "Backlogs", rule, status: "missing", value: "no grades found in the main subject" })];
   const failed = [...last.values()].filter((c) => c.status === "failed");
   return [result({
     id: "failed_courses",
