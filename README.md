@@ -10,6 +10,7 @@ A prototype that pre-screens a university application against the program's publ
 
 - [System flow](docs/system-flow.md): the parts, how each request is kept to one university, how a document is read, how an evaluation runs, the data model and the API.
 - [Process flow](docs/process-flow.md): who does what, from setting up a university to recording a decision.
+- [Programs](docs/programs.md): each Computer Science program's published admission requirements, where they come from, and the setting that checks each one.
 
 ## Layout
 
@@ -99,9 +100,20 @@ Run these in `backend`:
 | `npm run test:scope` | that one university cannot see another's records. It runs against the database in `DATABASE_URL`, adds rows for two test organizations and deletes them afterwards |
 | `npm run typecheck` | TypeScript types |
 
+## Programs from code
+
+The University of Windsor programs are defined, with a source for each value, in `backend/src/config/uwindsor-programs.ts` (see [Programs](docs/programs.md)). To put them on the site, run these in `backend`:
+
+```
+npm run programs:apply -- --org <organization id> --actor <admin user id>           # dry run: lists what would change
+npm run programs:apply -- --org <organization id> --actor <admin user id> --write   # saves it
+```
+
+Each program is saved the way the Programs page saves it: the settings are checked, the version goes up, the admin is recorded as the one who changed it, and an audit entry keeps the old settings. A program is found by its name, or by a name it had before. Programs the file does not define are left alone. An update stops if someone saved that program after the dry run. The organization id is the university's Clerk organization (`org_...`) and the user id is an admin's Clerk user (`user_...`). It writes to the database in `DATABASE_URL`, so read the dry run first.
+
 ## Limits
 
-- Only transcripts, English test reports and degree certificates are read. Other documents are stored and counted, not read. Staff type in the statement word count and the average over the last three years.
+- Only transcripts, English test reports and degree certificates are read. Other documents are stored and counted, not read. Staff type in the statement word count and the average over the final years.
 - Reading a document sends the file to the Anthropic API.
 - Files are stored in the database, one file of up to 4 MB per upload (PDF, PNG, JPEG or WEBP).
 - The average is compared as the transcript states it: a percentage, or a GPA out of 4.0 against an equivalent the admin sets. Other scales are not converted.

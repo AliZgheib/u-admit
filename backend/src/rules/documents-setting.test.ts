@@ -9,8 +9,13 @@ import type { Facts } from "./types.js";
 type Requirement = ProgramConfig["documents"][DocType];
 const asOf = new Date("2026-12-11");
 const empty: Facts = { documents: [], english: [], letters: [] };
+// MAC with one required subject added (MAC itself asks for none), so every transcript check is present.
+const BASE: ProgramConfig = programConfigSchema.parse({
+  ...structuredClone(DEFAULT_CONFIG),
+  requiredSubjects: { minPercent: 50, maxMissing: 0, subjects: [{ id: "algorithms", label: "Algorithms", keywords: ["algorithm"] }] },
+});
 const cfgWith = (doc: DocType, req: Requirement): ProgramConfig => {
-  const c = structuredClone(DEFAULT_CONFIG);
+  const c = structuredClone(BASE);
   c.documents[doc] = req;
   return programConfigSchema.parse(c);
 };
@@ -25,7 +30,7 @@ const CONTENT: [DocType, string[]][] = [
 ];
 
 test("documents setting: required shows the content checks even with nothing given", () => {
-  const found = ids(DEFAULT_CONFIG, empty);
+  const found = ids(BASE, empty);
   for (const [, rows] of CONTENT) for (const id of rows) assert.ok(found.includes(id), id);
 });
 
@@ -51,7 +56,7 @@ test("documents setting: optional letters are checked once a letter is entered",
 });
 
 test("documents setting: a check that is off does not count in the summary", () => {
-  const all = evaluate(DEFAULT_CONFIG, empty, asOf);
+  const all = evaluate(BASE, empty, asOf);
   const off = evaluate(cfgWith("reference_letter", "off"), empty, asOf);
   const total = (e: typeof all) => Object.values(e.summary).reduce((a, b) => a + b, 0);
   assert.equal(total(off), total(all) - 2); // the letters document row and the letters check

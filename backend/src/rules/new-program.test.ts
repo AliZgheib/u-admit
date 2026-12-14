@@ -59,15 +59,17 @@ test("new program: missing documents are still reported", () => {
 
 test("new program: a field and a length that are set up are checked", () => {
   const c = structuredClone(asking("degree_certificate"));
-  c.degree = { minYears: 4, relatedFields: ["history"] };
+  c.degree = { minYears: 4, relatedFields: ["history"], minLevel: null };
   const degree = rows(programConfigSchema.parse(c), facts).find((r) => r.id === "degree");
   assert.equal(degree?.status, "concern");
   assert.equal(degree?.rule, "4-year degree in a related field");
 });
 
-test("new program: the MAC settings still run every check", () => {
+test("new program: the MAC settings still run every check MAC asks for", () => {
   const found = evaluate(DEFAULT_CONFIG, facts, asOf).results.map((r) => r.id);
-  for (const id of ["average", "main_subject_grades", "required_subjects", "failed_courses", "degree"]) assert.ok(found.includes(id), id);
+  for (const id of ["average", "main_subject_grades", "failed_courses", "degree"]) assert.ok(found.includes(id), id);
+  // The calendar requires no subjects for MAC, so that check is not set up.
+  assert.ok(!found.includes("required_subjects"));
 });
 
 test("a program saved with the old setting names still reads, with the same values", () => {

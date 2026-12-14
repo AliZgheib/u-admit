@@ -30,13 +30,14 @@ const languageSchema = <T extends [string, ...string[]]>(tests: T) => z.object({
   testDate: z.string().nullable(),
   holderName: z.string().nullable(),
 });
-const englishSchema = languageSchema(["ielts", "toefl", "duolingo", "pearson"]);
+const englishSchema = languageSchema(["ielts", "toefl", "toefl_2026", "duolingo", "pearson"]);
 const frenchSchema = languageSchema(["tef", "tcf", "delf"]);
 
 const degreeSchema = z.object({
   title: z.string(),
   field: z.string(),
   programYears: z.number().nullable(),
+  level: z.enum(["bachelor", "master", "doctorate"]).nullable(),
   country: z.string().nullable(),
   awardedOn: z.string().nullable(),
   holderName: z.string().nullable(),
@@ -61,8 +62,9 @@ const TASKS: Partial<Record<DocType, string>> = {
 - status: "failed" for a failing grade, "withdrawn" for W or similar, "in_progress" when there is no final grade yet, otherwise "completed".
 - average: the overall or cumulative average the transcript states. scale is "percent" when given as a percentage, "gpa4" when given as a GPA out of 4.0. Use null when no overall figure is stated.
 - term: the term or year if shown, otherwise null.${NAME_LINE}`,
-  english_test: `This is an English test report. test is ielts, toefl, duolingo or pearson (Pearson PTE Academic). overall is the overall score.
+  english_test: `This is an English test report. test is ielts, toefl, toefl_2026, duolingo or pearson (Pearson PTE Academic). overall is the overall score.
 listening, reading, writing and speaking are the four part scores when the report lists them, otherwise null.
+For a TOEFL iBT report: test is toefl when the scores are on the 0 to 120 scale (parts out of 30), and toefl_2026 when they are on the 1 to 6 scale. A 1 to 6 report may also print a comparable 0 to 120 total; for toefl_2026 give only the 1 to 6 scores.
 A Duolingo report gives Literacy, Comprehension, Conversation and Production subscores. Those are different measures, not these four parts, so for Duolingo use null for all four.
 testDate is the test date as YYYY-MM-DD, or null if it is not shown.${NAME_LINE}`,
   french_test: `This is a French test report or diploma. test is tef (TEF Canada), tcf (TCF Canada) or delf (a DELF or DALF diploma).
@@ -72,6 +74,7 @@ A DELF or DALF diploma gives one level, so use it as overall (DELF B2 = 4, DALF 
 testDate is the test date as YYYY-MM-DD, or null if it is not shown.${NAME_LINE}`,
   degree_certificate: `This is a degree certificate or diploma. title is the degree name as written. field is the subject or major as written (an empty string if none is shown).
 programYears is the length of the program only if the document states it, otherwise null.
+level is bachelor, master or doctorate only when the degree name says which (for example Bachelor of Science, BSc, Master of Science, MSc, MBA, Doctor of Philosophy, PhD), otherwise null.
 country is the country of the institution that awarded the degree, only if the document states it, otherwise null.
 awardedOn is the date the degree was awarded or conferred as YYYY-MM-DD, only if the full date is shown, otherwise null.${NAME_LINE}`,
 };

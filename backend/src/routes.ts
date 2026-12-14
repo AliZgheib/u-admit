@@ -349,7 +349,9 @@ router.get("/applications/:id", wrap(async (req, res) => {
   const evals = await db.select().from(evaluations).where(eq(evaluations.applicationId, app.id)).orderBy(desc(evaluations.createdAt));
   const decs = await db.select().from(decisions).where(eq(decisions.applicationId, app.id)).orderBy(desc(decisions.decidedAt));
   const prog = await programInOrg(app.programId, actorOf(res).orgId);
-  res.json({ application: app, program: prog ? { id: prog.id, name: prog.name, documents: prog.config.documents, statementMinWords: prog.config.statement.minWords } : null, evaluations: evals, decisions: decs });
+  // lastYears: the years the second average route covers, or null when the program does not offer it.
+  const lastYears = prog && prog.config.average.lastYearsPercent !== null ? prog.config.average.lastYears : null;
+  res.json({ application: app, program: prog ? { id: prog.id, name: prog.name, documents: prog.config.documents, statementMinWords: prog.config.statement.minWords, lastYears } : null, evaluations: evals, decisions: decs });
 }));
 
 // Changes the intake. A decided application keeps the intake it was decided under.

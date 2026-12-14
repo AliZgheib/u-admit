@@ -11,7 +11,9 @@ import { parseIntake } from "./intake.js";
 import type { Course, EnglishResult, Evaluation, Facts, RuleResult, Status } from "./types.js";
 
 const lc = (s: string) => s.toLowerCase();
-const TEST_NAME = { ielts: "IELTS", toefl: "TOEFL", duolingo: "Duolingo", pearson: "Pearson", tef: "TEF Canada", tcf: "TCF Canada", delf: "DELF/DALF" } as const;
+const TEST_NAME = { ielts: "IELTS", toefl: "TOEFL", toefl_2026: "TOEFL (1 to 6)", duolingo: "Duolingo", pearson: "Pearson", tef: "TEF Canada", tcf: "TCF Canada", delf: "DELF/DALF" } as const;
+// TOEFL iBT reports use the 1 to 6 scale for tests taken from this date, and the 0 to 120 scale before it (ETS).
+const TOEFL_NEW_SCALE_FROM = "2026-01-21";
 // A CEFR test stores its level as a position (B2 = 4). Everything shown to a reviewer uses the level's name.
 const fmt = (test: EnglishResult["test"], n: number) => (TEST_INFO[test].cefr ? (CEFR_LEVELS[n - 1] ?? String(n)) : String(n));
 const LANGUAGE_LABEL = { english: "English proficiency", french: "French proficiency" } as const;
@@ -59,11 +61,17 @@ function namesRule(facts: Facts): RuleResult[] {
 }
 
 // ---------- degree ----------
+const LEVEL_RANK = { bachelor: 1, master: 2, doctorate: 3 } as const;
+const LEVEL_NAME = { bachelor: "bachelor's", master: "master's", doctorate: "doctorate" } as const;
+
 function degreeRule(cfg: ProgramConfig, facts: Facts): RuleResult {
   // No accepted fields listed means any field is fine. A minimum length of 0 means no length is required.
+  // No minimum level means any level is fine.
   const anyField = cfg.degree.relatedFields.length === 0;
   const needsYears = cfg.degree.minYears > 0;
-  const rule = `${needsYears ? `${cfg.degree.minYears}-year degree` : "Degree"}${anyField ? "" : " in a related field"}`;
+  const minLevel = cfg.degree.minLevel;
+  const noun = `${needsYears ? `${cfg.degree.minYears}-year ` : ""}${minLevel ? `${LEVEL_NAME[minLevel]} ` : ""}degree`;
+  const rule = `${noun[0].toUpperCase()}${noun.slice(1)}${anyField ? "" : " in a related field"}`;
   const d = facts.degree;
   if (!d) return result({ id: "degree", label: "Degree", rule, status: "missing", value: "no degree information" });
   const notes: string[] = [];
@@ -74,14 +82,19 @@ function degreeRule(cfg: ProgramConfig, facts: Facts): RuleResult {
     if (years === undefined) notes.push("The document does not state the program length. Enter it if you can confirm it.");
     else if (years < cfg.degree.minYears) notes.push(`Counted as ${years} years, below the ${cfg.degree.minYears} required.`);
   }
+  const levelKnown = !minLevel || d.level !== undefined;
+  const levelOk = !minLevel || (d.level !== undefined && LEVEL_RANK[d.level] >= LEVEL_RANK[minLevel]);
+  if (!levelKnown) notes.push("The degree level is not entered. Enter it if the degree name shows it.");
+  else if (!levelOk) notes.push(`A ${LEVEL_NAME[d.level!]} degree; the program asks for a ${LEVEL_NAME[minLevel!]}.`);
   const lengthOk = !needsYears || (years !== undefined && years >= cfg.degree.minYears);
-  const ok = related && lengthOk;
+  const ok = related && lengthOk && levelOk;
+  // Something the documents do not state (length, level) is unknown, not a failure, unless something stated falls short.
+  const short = !related || (needsYears && years !== undefined && years < cfg.degree.minYears) || (levelKnown && !levelOk);
   return result({
     id: "degree",
     label: "Degree",
     rule,
-    // A degree in the right field with no stated length is unknown, not a failure.
-    status: ok ? "met" : related && needsYears && years === undefined ? "unclear" : "concern",
+    status: ok ? "met" : short ? "concern" : "unclear",
     value: `${lc(d.title).includes(lc(d.field)) ? d.title : `${d.title}, ${d.field}`}, ${years === undefined ? "length not stated" : `${years} years`}`,
     notes,
   });
@@ -90,29 +103,30 @@ function degreeRule(cfg: ProgramConfig, facts: Facts): RuleResult {
 // ---------- average ----------
 function averageRule(cfg: ProgramConfig, facts: Facts): RuleResult {
   const avg = facts.transcript?.average;
-  const alt = cfg.average.lastThreeYearsPercent;
-  const last3 = facts.transcript?.lastThreeYearsAverage;
+  const alt = cfg.average.lastYearsPercent;
+  const lastN = facts.transcript?.lastYearsAverage;
+  const span = cfg.average.lastYears === 1 ? "the last year" : `the last ${cfg.average.lastYears} years`;
   const main = avg?.scale === "gpa4"
     ? `GPA of at least ${cfg.average.minGpa4} out of 4.0 (the program's equivalent of ${cfg.average.minPercent}%)`
     : `Average of at least ${cfg.average.minPercent}%`;
-  const base = { id: "average", label: "Academic average", rule: alt === null ? main : `${main}, or at least ${alt}% over the last three years` };
-  // The second route: a strong last three years can make up for a lower overall average.
-  const byLast3 = alt !== null && last3 !== undefined && last3 >= alt;
-  const last3Text = last3 === undefined ? "last three years not entered" : `${last3}% over the last three years`;
+  const base = { id: "average", label: "Academic average", rule: alt === null ? main : `${main}, or at least ${alt}% over ${span}` };
+  // The second route: strong final years can make up for a lower overall average.
+  const byLastN = alt !== null && lastN !== undefined && lastN >= alt;
+  const lastText = lastN === undefined ? `${span} not entered` : `${lastN}% over ${span}`;
   if (!avg) {
-    return byLast3
-      ? result({ ...base, status: "met", value: last3Text })
+    return byLastN
+      ? result({ ...base, status: "met", value: lastText })
       : result({ ...base, status: "missing", value: "no average found" });
   }
   const value = avg.scale === "percent" ? `${avg.value}%` : `GPA ${avg.value} of 4.0`;
   const overallMet = avg.scale === "percent" ? avg.value >= cfg.average.minPercent : avg.value >= cfg.average.minGpa4;
   if (overallMet) return result({ ...base, status: "met", value });
   if (alt === null) return result({ ...base, status: "concern", value });
-  if (byLast3) return result({ ...base, status: "met", value: `${value}; ${last3Text}`, notes: [`Met through the last three years (at least ${alt}%).`] });
-  if (last3 === undefined) {
-    return result({ ...base, status: "unclear", value: `${value}; ${last3Text}`, notes: [`The overall average is below the minimum. Enter the average over the last three years to check the ${alt}% route.`] });
+  if (byLastN) return result({ ...base, status: "met", value: `${value}; ${lastText}`, notes: [`Met through ${span} (at least ${alt}%).`] });
+  if (lastN === undefined) {
+    return result({ ...base, status: "unclear", value: `${value}; ${lastText}`, notes: [`The overall average is below the minimum. Enter the average over ${span} to check the ${alt}% route.`] });
   }
-  return result({ ...base, status: "concern", value: `${value}; ${last3Text}`, notes: [`Below ${alt}% over the last three years too.`] });
+  return result({ ...base, status: "concern", value: `${value}; ${lastText}`, notes: [`Below ${alt}% over ${span} too.`] });
 }
 
 // ---------- course attempts ----------
@@ -267,6 +281,13 @@ function languageRule(cfg: ProgramConfig, facts: Facts, asOf: Date, ex: Exemptio
     const s = cfg.languageTests.tests[r.test];
     if (!accepted(r.test)) {
       notes.push(`${TEST_NAME[r.test]} is not an accepted test.`);
+      continue;
+    }
+    // A TOEFL score on the wrong scale for its date cannot be compared with that scale's minimum.
+    const wrongScale = r.testDate !== "" && (r.test === "toefl" ? r.testDate >= TOEFL_NEW_SCALE_FROM : r.test === "toefl_2026" && r.testDate < TOEFL_NEW_SCALE_FROM);
+    if (wrongScale) {
+      const right = r.test === "toefl" ? "toefl_2026" : "toefl";
+      notes.push(`A TOEFL taken on ${r.testDate} is reported on the ${right === "toefl" ? "0 to 120" : "1 to 6"} scale. Enter it as ${TEST_INFO[right].label}.`);
       continue;
     }
     // A diploma such as DELF or DALF never expires, so its date is not checked.

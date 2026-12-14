@@ -168,6 +168,13 @@ function Program() {
           <input type="number" value={c.degree.minYears} onChange={(e) => upd({ degree: { ...c.degree, minYears: num(e.target.value) } })} />
           <p className="hint">0 for no minimum.</p>
         </div>
+        <div className="field" style={{ maxWidth: 280 }}>
+          <label>Minimum degree level</label>
+          <select value={c.degree.minLevel ?? ""} onChange={(e) => upd({ degree: { ...c.degree, minLevel: (e.target.value || null) as "bachelor" | "master" | null } })}>
+            <option value="">Any level</option><option value="bachelor">Bachelor&apos;s</option><option value="master">Master&apos;s</option>
+          </select>
+          <p className="hint">A degree below this level needs review, for example a bachelor&apos;s for a PhD.</p>
+        </div>
         <div className="field">
           <label>Accepted fields of study (comma separated)</label>
           <ListField rows={2} value={c.degree.relatedFields} onChange={(v) => upd({ degree: { ...c.degree, relatedFields: v } })} />
@@ -188,11 +195,15 @@ function Program() {
             <input type="number" step="0.1" value={c.average.minGpa4} onChange={(e) => upd({ average: { ...c.average, minGpa4: num(e.target.value) } })} />
           </div>
           <div>
-            <label>Or, over the last three years (%)</label>
-            <input type="number" value={c.average.lastThreeYearsPercent ?? ""} placeholder="not offered" onChange={(e) => upd({ average: { ...c.average, lastThreeYearsPercent: e.target.value.trim() === "" ? null : num(e.target.value) } })} />
+            <label>Or, over the final years (%)</label>
+            <input type="number" value={c.average.lastYearsPercent ?? ""} placeholder="not offered" onChange={(e) => upd({ average: { ...c.average, lastYearsPercent: e.target.value.trim() === "" ? null : num(e.target.value) } })} />
+          </div>
+          <div>
+            <label>Final years counted</label>
+            <input type="number" min={1} max={4} value={c.average.lastYears} onChange={(e) => upd({ average: { ...c.average, lastYears: num(e.target.value) } })} />
           </div>
         </div>
-        <p className="hint">The transcript&apos;s own scale decides which minimum is used. The last-three-years average is a second way to pass when the overall average is too low. Set both minimums to 0 to skip this check.</p>
+        <p className="hint">The transcript&apos;s own scale decides which minimum is used. The average over the final years is a second way to pass when the overall average is too low. Leave it empty if the program does not offer it. Set both minimums to 0 to skip this check.</p>
 
         <h3 className="sub-h">Main subject courses</h3>
         <div className="field">

@@ -36,7 +36,10 @@ export const CEFR_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 export type Language = "english" | "french";
 export const TEST_INFO = {
   ielts: { label: "IELTS", language: "english", cefr: false, neverExpires: false },
-  toefl: { label: "TOEFL iBT", language: "english", cefr: false, neverExpires: false },
+  // TOEFL iBT moved from a 0 to 120 scale to a 1 to 6 scale on 21 January 2026 (ETS), so each scale is
+  // its own test with its own minimums. A report's date says which scale it uses.
+  toefl: { label: "TOEFL iBT, 0 to 120 (taken before 21 Jan 2026)", language: "english", cefr: false, neverExpires: false },
+  toefl_2026: { label: "TOEFL iBT, 1 to 6 (taken from 21 Jan 2026)", language: "english", cefr: false, neverExpires: false },
   duolingo: { label: "Duolingo", language: "english", cefr: false, neverExpires: false },
   pearson: { label: "Pearson (PTE Academic)", language: "english", cefr: false, neverExpires: false },
   tef: { label: "TEF Canada", language: "french", cefr: true, neverExpires: false },
@@ -71,14 +74,18 @@ export const programConfigSchema = z.object({
     // 0 = no minimum length.
     minYears: z.number().int().min(0).max(8),
     relatedFields: z.array(z.string().min(1)),
+    // The lowest degree level accepted, such as a master's for a PhD. null = any level, as before this setting.
+    minLevel: z.enum(["bachelor", "master"]).nullable().default(null),
   }),
   average: z.object({
     minPercent: z.number().min(0).max(100),
     // Used when the transcript reports a GPA out of 4.0 instead of a percentage: the lowest GPA
     // that counts as meeting the minimum average. Universities convert differently, so an admin sets it.
     minGpa4: z.number().min(0).max(4),
-    // A second route: at least this average (%) over the last three years. null = not offered.
-    lastThreeYearsPercent: z.number().min(0).max(100).nullable().default(null),
+    // A second route: at least this average (%) over the final years of study. null = not offered.
+    lastYearsPercent: z.number().min(0).max(100).nullable().default(null),
+    // How many final years that route covers. 3 for a program saved before this setting, as it was then.
+    lastYears: z.number().int().min(1).max(4).default(3),
   }),
   // Courses in the main subject: those whose code starts with one of the prefixes.
   mainSubject: z.object({
@@ -123,6 +130,8 @@ export const programConfigSchema = z.object({
     tests: z.object({
       ielts: englishTest,
       toefl: englishTest,
+      // Off for a program saved before the 1 to 6 scale was added, so its results do not change.
+      toefl_2026: englishTest.default({ enabled: false, minOverall: 4.5, minBand: null, maxAtMin: null }),
       duolingo: englishTest,
       // Off for a program saved before Pearson was added, so its results do not change.
       pearson: englishTest.default({ enabled: false, minOverall: 65, minBand: null, maxAtMin: null }),
@@ -177,29 +186,32 @@ function renamedSettings(raw: unknown): unknown {
   };
   rename("mainSubject", [["threshold", "lowGradeBelow"], ["maxBelow", "maxLowGrades"], ["csCodePrefixes", "codePrefixes"]]);
   rename("requiredSubjects", [["categories", "subjects"]]);
+  rename("average", [["lastThreeYearsPercent", "lastYearsPercent"]]);
   return out;
 }
 
-// The Master of Applied Computing at the University of Windsor, from the public admission page where it
-// states a figure. This is the one program the tool was built around. The tests use it as their example, and
-// it is NOT the starting point for a new program (see NEW_PROGRAM_CONFIG).
-// Every value here is editable by an admin. Values the page does not state (marked "default") are starting
-// points to confirm with a reviewer.
+// The Master of Applied Computing at the University of Windsor. This is the one program the tool was built
+// around. The tests use it as their example, and it is NOT the starting point for a new program (see
+// NEW_PROGRAM_CONFIG). Sources, listed in docs/programs.md: the Graduate Calendar, Winter 2027 (W6) first.
+// Where it is silent: the Graduate Studies MAC page (W1), the admission page for all graduate programs (W2),
+// the Future Students MAC page (W3). Values no source states are marked "default", to confirm with a reviewer.
 export const DEFAULT_CONFIG: ProgramConfig = {
   programName: "Master of Applied Computing (MAC)",
   documents: {
-    transcript: "required",
+    transcript: "required", // W6: "transcripts of all undergraduate and graduate work"
     degree_certificate: "required", // default
+    // W6: "a 'statement of interest' (maximum 2 pages)" describing "a major technology project". Length and
+    // content are for the reviewer: the settings have no maximum.
     statement: "required",
-    english_test: "required",
+    english_test: "required", // W6, unless exempt under W2
     french_test: "off", // for programs at universities that ask for French
-    reference_letter: "required",
-    resume: "required", // "Resume" (Graduate Studies MAC page)
-    identity: "optional", // default
+    reference_letter: "required", // W2
+    resume: "required", // W1: "Resume"
+    identity: "off", // no source asks for an identity document
   },
   degree: {
-    minYears: 4,
-    relatedFields: [
+    minYears: 4, // W6: "a 4-year bachelor degree in Computer Science or related discipline"
+    relatedFields: [ // default: W6 says "related discipline" without a list
       "computer science",
       "software engineering",
       "computer engineering",
@@ -208,48 +220,26 @@ export const DEFAULT_CONFIG: ProgramConfig = {
       "data science",
       "mathematics",
     ],
+    minLevel: null,
   },
-  // "a minimum major average of 70% or an average of 77% or better in the last 3 years of study".
-  // minGpa4 is a default to confirm with a reviewer.
-  average: { minPercent: 70, minGpa4: 3.0, lastThreeYearsPercent: 77 },
+  // W6: "a minimum major average of 70% or an average of 77% or better in the last 2 years of study" (W1 and
+  // W3 say 3 years; the calendar wins). minGpa4 is a default to confirm with a reviewer.
+  average: { minPercent: 70, minGpa4: 3.0, lastYearsPercent: 77, lastYears: 2 },
+  // W1 and W3 (the calendar is silent): "5 or more grades below 70% in computer science courses".
   mainSubject: {
     lowGradeBelow: 70,
     maxLowGrades: 4, // "fewer than 5"
     codePrefixes: ["CS", "CSCI", "CSIT", "COMP", "SENG", "ECE"], // default
     retakePolicy: "latest", // default
   },
-  failedCourses: { maxAllowed: 1 }, // "applicants with 2 or more backlogs in computer science core courses will not be admitted"
-  requiredSubjects: {
-    minPercent: 60, // default
-    maxMissing: 2, // default
-    subjects: [
-      { id: "discrete", label: "Discrete Structures", keywords: ["discrete"] },
-      { id: "data_structures", label: "Data Structures", keywords: ["data structures"] },
-      { id: "algorithms", label: "Algorithms", keywords: ["algorithms"] },
-      {
-        id: "formal_languages",
-        label: "Formal Languages",
-        keywords: ["formal languages", "theory of computing", "theory of computation", "automata"],
-      },
-      { id: "databases", label: "Databases", keywords: ["database"] },
-      {
-        id: "computer_architecture",
-        label: "Computer Architecture",
-        keywords: ["computer architecture", "computer organization"],
-      },
-      { id: "operating_systems", label: "Operating Systems", keywords: ["operating system"] },
-      {
-        id: "software_engineering",
-        label: "Software Engineering",
-        keywords: ["software engineering", "software development"],
-      },
-    ],
-  },
+  failedCourses: { maxAllowed: 1 }, // W1: "applicants with 2 or more backlogs in computer science core courses will not be admitted"
+  // None required. W6 only says applicants "are strongly encouraged to have a demonstrated background" in some areas.
+  requiredSubjects: { minPercent: 0, maxMissing: 0, subjects: [] },
   languageTests: {
-    maxAgeMonths: 24,
-    validAtTermStart: true, // "Tests must be valid at the beginning of the term" (general admissions page)
-    // The general admissions page: a degree "within the past two years" at a Canadian institution or in a
-    // country on its exemption list. Names as the page writes them, plus a few common spellings.
+    maxAgeMonths: 24, // W2: "valid for 2 years from the date the test was taken"
+    validAtTermStart: true, // W2: "Tests must be valid at the beginning of the term"
+    // W2: a degree "within the past two years" at a Canadian institution or in a country on its exemption list
+    // (the Senate's 2026 revision still points to that list). Names as W2 writes them, plus common spellings.
     exemption: {
       countries: [
         "Canada", "Anguilla", "Antigua & Barbuda", "Australia", "Bahamas", "Barbados", "Belize", "Bermuda",
@@ -265,16 +255,21 @@ export const DEFAULT_CONFIG: ProgramConfig = {
       withinYears: 2,
     },
     tests: {
-      ielts: { enabled: true, minOverall: 6.5, minBand: 6.0, maxAtMin: 1 }, // "no more than one band score of 6.0"
-      toefl: { enabled: true, minOverall: 92, minBand: 23, maxAtMin: null }, // "a minimum of 23 in each band"
-      duolingo: { enabled: true, minOverall: 120, minBand: null, maxAtMin: null },
-      pearson: { enabled: true, minOverall: 65, minBand: null, maxAtMin: null }, // "Minimum Pearson: 65"
+      // W6: "IELTS overall score of 6.5 ..., with no more than one band scores of 6.0, and no band score below 6.0"
+      ielts: { enabled: true, minOverall: 6.5, minBand: 6.0, maxAtMin: 1 },
+      // Tests taken before 21 Jan 2026 keep the old minimums (ETS). W1: "IBT-92 (a minimum of 23 in each band)"
+      toefl: { enabled: true, minOverall: 92, minBand: 23, maxAtMin: null },
+      // W6: "(or TOEFL of 4.5)", the new 1 to 6 scale. The Senate's 2026 English policy adds a writing score of
+      // 4.0, which the settings cannot ask of one part alone.
+      toefl_2026: { enabled: true, minOverall: 4.5, minBand: null, maxAtMin: null },
+      duolingo: { enabled: true, minOverall: 120, minBand: null, maxAtMin: null }, // W3: "120 overall"
+      pearson: { enabled: true, minOverall: 65, minBand: null, maxAtMin: null }, // W1: "Minimum Pearson: 65"
       tef: { enabled: false, minOverall: 4, minBand: null, maxAtMin: null },
       tcf: { enabled: false, minOverall: 4, minBand: null, maxAtMin: null },
       delf: { enabled: false, minOverall: 4, minBand: null, maxAtMin: null },
     },
   },
-  letters: { minCount: 2 },
+  letters: { minCount: 2 }, // W2: "two to three individuals, depending on your program"; no MAC page gives a number
   statement: { minWords: 0 },
   termStartMonth: { winter: 1, summer: 5, fall: 9 }, // default, confirm with the Academic Calendar
 };
@@ -293,8 +288,8 @@ export const NEW_PROGRAM_CONFIG: ProgramConfig = {
     resume: "off",
     identity: "off",
   },
-  degree: { minYears: 0, relatedFields: [] },
-  average: { minPercent: 0, minGpa4: 0, lastThreeYearsPercent: null },
+  degree: { minYears: 0, relatedFields: [], minLevel: null },
+  average: { minPercent: 0, minGpa4: 0, lastYearsPercent: null, lastYears: 3 },
   mainSubject: { lowGradeBelow: 0, maxLowGrades: 0, codePrefixes: [], retakePolicy: "latest" },
   failedCourses: { maxAllowed: null },
   requiredSubjects: { minPercent: 0, maxMissing: 0, subjects: [] },
@@ -305,6 +300,7 @@ export const NEW_PROGRAM_CONFIG: ProgramConfig = {
     tests: {
       ielts: { enabled: false, minOverall: 0, minBand: null, maxAtMin: null },
       toefl: { enabled: false, minOverall: 0, minBand: null, maxAtMin: null },
+      toefl_2026: { enabled: false, minOverall: 0, minBand: null, maxAtMin: null },
       duolingo: { enabled: false, minOverall: 0, minBand: null, maxAtMin: null },
       pearson: { enabled: false, minOverall: 0, minBand: null, maxAtMin: null },
       tef: { enabled: false, minOverall: 1, minBand: null, maxAtMin: null },

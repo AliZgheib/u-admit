@@ -9,8 +9,10 @@ const READABLE: DocType[] = ["transcript", "english_test", "french_test", "degre
 
 type TranscriptRead = { average: { value: number; scale: "percent" | "gpa4" } | null; courses: (Omit<Course, "term"> & { term: string | null })[] };
 type EnglishRead = { test: EnglishResult["test"]; overall: number; listening: number | null; reading: number | null; writing: number | null; speaking: number | null; testDate: string | null };
-// country and awardedOn are absent in readings made before they were added.
-type DegreeRead = { title: string; field: string; programYears: number | null; country?: string | null; awardedOn?: string | null };
+// country, awardedOn and level are absent in readings made before they were added.
+type DegreeLevel = "bachelor" | "master" | "doctorate";
+type DegreeRead = { title: string; field: string; programYears: number | null; level?: DegreeLevel | null; country?: string | null; awardedOn?: string | null };
+const LEVEL_LABELS: Record<DegreeLevel, string> = { bachelor: "Bachelor's", master: "Master's", doctorate: "Doctorate" };
 
 const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
@@ -41,6 +43,7 @@ function describe(type: DocType, x: unknown): [string, string][] {
     ["Degree", d.title],
     ["Field", d.field || "not shown"],
     ["Program length", d.programYears ? `${d.programYears} years` : "not stated, check the Degree section"],
+    ["Level", d.level ? LEVEL_LABELS[d.level] : "not shown"],
     ["Country", d.country || "not shown"],
     ["Awarded", d.awardedOn || "not shown"],
   ];
@@ -57,7 +60,7 @@ function applyReading(type: DocType, x: unknown, facts: Facts, docId: string): F
       transcript: {
         average: t.average ?? undefined,
         // Typed in by staff, not read from the file, so a new reading keeps it.
-        lastThreeYearsAverage: facts.transcript?.lastThreeYearsAverage,
+        lastYearsAverage: facts.transcript?.lastYearsAverage,
         courses: t.courses.map((c) => ({ code: c.code, title: c.title, percent: c.percent, status: c.status, ...(c.term ? { term: c.term } : {}) })),
         sourceDocId: docId,
       },
@@ -86,6 +89,7 @@ function applyReading(type: DocType, x: unknown, facts: Facts, docId: string): F
       title: d.title,
       field: d.field,
       programYears: d.programYears ?? same?.programYears,
+      level: d.level ?? same?.level,
       country: d.country || same?.country,
       // Only a full date can be saved; anything else is left for staff to enter.
       awardedOn: (d.awardedOn && /^\d{4}-\d{2}-\d{2}$/.test(d.awardedOn) ? d.awardedOn : undefined) ?? same?.awardedOn,

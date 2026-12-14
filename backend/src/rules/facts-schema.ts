@@ -11,7 +11,7 @@ const course = z.object({
 });
 
 const english = z.object({
-  test: z.enum(["ielts", "toefl", "duolingo", "pearson", "tef", "tcf", "delf"]),
+  test: z.enum(["ielts", "toefl", "toefl_2026", "duolingo", "pearson", "tef", "tcf", "delf"]),
   overall: z.number().min(0),
   bands: z
     .object({
@@ -35,6 +35,7 @@ export const factsSchema: z.ZodType<Facts> = z.object({
       title: z.string().min(1),
       field: z.string().min(1),
       programYears: z.number().int().min(1).max(10).optional(),
+      level: z.enum(["bachelor", "master", "doctorate"]).optional(),
       country: z.string().min(1).optional(),
       awardedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       sourceDocId: z.string().uuid().optional(),
@@ -45,7 +46,7 @@ export const factsSchema: z.ZodType<Facts> = z.object({
       average: z
         .object({ value: z.number().min(0).max(100), scale: z.enum(["percent", "gpa4"]) })
         .optional(),
-      lastThreeYearsAverage: z.number().min(0).max(100).optional(),
+      lastYearsAverage: z.number().min(0).max(100).optional(),
       courses: z.array(course),
       sourceDocId: z.string().uuid().optional(),
     })

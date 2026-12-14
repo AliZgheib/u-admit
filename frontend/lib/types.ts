@@ -29,7 +29,8 @@ export type Requirement = "required" | "optional" | "off";
 export type Language = "english" | "french";
 export const TEST_INFO = {
   ielts: { label: "IELTS", language: "english", cefr: false, neverExpires: false },
-  toefl: { label: "TOEFL iBT", language: "english", cefr: false, neverExpires: false },
+  toefl: { label: "TOEFL iBT, 0 to 120 (taken before 21 Jan 2026)", language: "english", cefr: false, neverExpires: false },
+  toefl_2026: { label: "TOEFL iBT, 1 to 6 (taken from 21 Jan 2026)", language: "english", cefr: false, neverExpires: false },
   duolingo: { label: "Duolingo", language: "english", cefr: false, neverExpires: false },
   pearson: { label: "Pearson (PTE Academic)", language: "english", cefr: false, neverExpires: false },
   tef: { label: "TEF Canada", language: "french", cefr: true, neverExpires: false },
@@ -54,8 +55,9 @@ export interface EnglishSetting {
 export interface ProgramConfig {
   programName: string;
   documents: Record<DocType, Requirement>;
-  degree: { minYears: number; relatedFields: string[] };
-  average: { minPercent: number; minGpa4: number; lastThreeYearsPercent: number | null }; // null = route not offered
+  degree: { minYears: number; relatedFields: string[]; minLevel: "bachelor" | "master" | null }; // minLevel null = any level
+  // lastYearsPercent: null = second route not offered. lastYears: how many final years it covers.
+  average: { minPercent: number; minGpa4: number; lastYearsPercent: number | null; lastYears: number };
   mainSubject: { lowGradeBelow: number; maxLowGrades: number; codePrefixes: string[]; retakePolicy: "latest" | "best" | "all" };
   failedCourses: { maxAllowed: number | null }; // failed main-subject courses not passed later; null = not checked
   requiredSubjects: { minPercent: number; maxMissing: number; subjects: { id: string; label: string; keywords: string[] }[] };
@@ -89,8 +91,8 @@ export interface EnglishResult {
 
 export interface Facts {
   documents: DocType[]; // filled in by the server from the uploads
-  degree?: { title: string; field: string; programYears?: number; country?: string; awardedOn?: string; sourceDocId?: string };
-  transcript?: { average?: { value: number; scale: "percent" | "gpa4" }; lastThreeYearsAverage?: number; courses: Course[]; sourceDocId?: string };
+  degree?: { title: string; field: string; programYears?: number; level?: "bachelor" | "master" | "doctorate"; country?: string; awardedOn?: string; sourceDocId?: string };
+  transcript?: { average?: { value: number; scale: "percent" | "gpa4" }; lastYearsAverage?: number; courses: Course[]; sourceDocId?: string };
   english: EnglishResult[];
   statement?: { wordCount?: number };
   letters: object[];
