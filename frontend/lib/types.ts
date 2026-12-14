@@ -79,6 +79,8 @@ export interface Course {
   percent: number | null;
   status: "completed" | "failed" | "withdrawn" | "in_progress";
   term?: string;
+  credits?: number; // as the transcript shows it
+  year?: number; // year of study, 1 for the first
 }
 
 export interface EnglishResult {

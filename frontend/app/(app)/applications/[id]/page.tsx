@@ -331,13 +331,15 @@ function Page_() {
                 <div className="modal-body">
                   <label className="inline"><input type="checkbox" checked={onlyFlagged} onChange={(e) => setOnlyFlagged(e.target.checked)} /> Only failed, withdrawn and in progress</label>
                   <table style={{ marginTop: 10 }}>
-                    <thead><tr><th>Code</th><th>Title</th><th>Grade %</th><th>Status</th><th /></tr></thead>
+                    <thead><tr><th>Code</th><th>Title</th><th>Grade %</th><th>Year</th><th>Credits</th><th>Status</th><th /></tr></thead>
                     <tbody>
                       {tr.courses.map((c, i) => (!onlyFlagged || c.status !== "completed" ? (
                         <tr key={i} className={c.status === "completed" ? "" : "flag"}>
                           <td><input value={c.code} onChange={(e) => setCourse(i, { code: e.target.value })} /></td>
                           <td><input value={c.title} onChange={(e) => setCourse(i, { title: e.target.value })} /></td>
                           <td><input type="number" value={c.percent ?? ""} onChange={(e) => setCourse(i, { percent: num(e.target.value) ?? null })} /></td>
+                          <td><input type="number" min={1} max={8} aria-label="Year of study" value={c.year ?? ""} onChange={(e) => { const n = num(e.target.value); setCourse(i, { year: n !== undefined && Number.isInteger(n) && n >= 1 && n <= 8 ? n : undefined }); }} /></td>
+                          <td><input type="number" min={0} step="0.5" aria-label="Credits" value={c.credits ?? ""} onChange={(e) => { const n = num(e.target.value); setCourse(i, { credits: n !== undefined && n >= 0 ? n : undefined }); }} /></td>
                           <td><select value={c.status} onChange={(e) => setCourse(i, { status: e.target.value as Course["status"] })}>
                             <option value="completed">completed</option><option value="failed">failed</option><option value="withdrawn">withdrawn</option><option value="in_progress">in progress</option></select></td>
                           <td><button className="btn small" onClick={() => set({ transcript: { ...tr, courses: tr.courses.filter((_, j) => j !== i) } })}>Remove</button></td>

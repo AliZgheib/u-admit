@@ -7,7 +7,8 @@ import { CEFR_LEVELS, DOC_LABELS, DOC_TYPES, TEST_INFO, TEST_LABELS, type Course
 
 const READABLE: DocType[] = ["transcript", "english_test", "french_test", "degree_certificate"];
 
-type TranscriptRead = { average: { value: number; scale: "percent" | "gpa4" } | null; courses: (Omit<Course, "term"> & { term: string | null })[] };
+// credits and year are absent in readings made before they were added.
+type TranscriptRead = { average: { value: number; scale: "percent" | "gpa4" } | null; courses: (Omit<Course, "term" | "credits" | "year"> & { term: string | null; credits?: number | null; year?: number | null })[] };
 type EnglishRead = { test: EnglishResult["test"]; overall: number; listening: number | null; reading: number | null; writing: number | null; speaking: number | null; testDate: string | null };
 // country, awardedOn and level are absent in readings made before they were added.
 type DegreeLevel = "bachelor" | "master" | "doctorate";
@@ -61,7 +62,16 @@ function applyReading(type: DocType, x: unknown, facts: Facts, docId: string): F
         average: t.average ?? undefined,
         // Typed in by staff, not read from the file, so a new reading keeps it.
         lastYearsAverage: facts.transcript?.lastYearsAverage,
-        courses: t.courses.map((c) => ({ code: c.code, title: c.title, percent: c.percent, status: c.status, ...(c.term ? { term: c.term } : {}) })),
+        courses: t.courses.map((c) => ({
+          code: c.code,
+          title: c.title,
+          percent: c.percent,
+          status: c.status,
+          ...(c.term ? { term: c.term } : {}),
+          // Kept only when they make sense, so a misread value cannot block saving the facts.
+          ...(c.credits != null && c.credits >= 0 ? { credits: c.credits } : {}),
+          ...(c.year != null && Number.isInteger(c.year) && c.year >= 1 && c.year <= 8 ? { year: c.year } : {}),
+        })),
         sourceDocId: docId,
       },
     };

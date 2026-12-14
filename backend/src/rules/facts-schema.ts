@@ -8,6 +8,8 @@ const course = z.object({
   percent: z.number().min(0).max(100).nullable(),
   status: z.enum(["completed", "failed", "withdrawn", "in_progress"]),
   term: z.string().optional(),
+  credits: z.number().min(0).optional(),
+  year: z.number().int().min(1).max(8).optional(),
 });
 
 const english = z.object({
