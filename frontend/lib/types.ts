@@ -52,6 +52,13 @@ export interface EnglishSetting {
   maxAtMin: number | null; // how many parts may sit exactly at minBand; null = no limit
 }
 
+// A published source of a check's rule: a link (null for UAdmit's own checks) and its words, quoted exactly.
+export interface Source {
+  label: string;
+  url: string | null;
+  quote: string | null;
+}
+
 export interface ProgramConfig {
   programName: string;
   documents: Record<DocType, Requirement>;
@@ -71,6 +78,7 @@ export interface ProgramConfig {
   letters: { minCount: number };
   statement: { minWords: number };
   termStartMonth: { winter: number; summer: number; fall: number }; // 1 to 12
+  sources?: Record<string, Source[]>; // by check id, and "documents" for the documents asked for
 }
 
 export interface Course {
@@ -128,6 +136,8 @@ export interface EvaluationRow {
   id: string;
   applicationId: string;
   programVersion: number;
+  // The settings the evaluation used. Only the sources are read here, so a result keeps the sources of its day.
+  configSnapshot?: { sources?: Record<string, Source[]> };
   result: Evaluation;
   createdBy: string;
   createdAt: string;

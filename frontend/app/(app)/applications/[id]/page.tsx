@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Documents from "@/components/Documents";
+import Sources from "@/components/Sources";
 import IntakeFields from "@/components/IntakeFields";
 import { json, useApi } from "@/lib/api";
 import { joinIntake, splitIntake } from "@/lib/intake";
@@ -418,6 +419,7 @@ function Page_() {
               })()}
               {!latest ? <p className="hint">Not evaluated yet. Fill in the facts and choose Save and evaluate.</p> : (() => {
                 const docRows = latest.result.results.filter((r) => r.id.startsWith("doc_"));
+                const sources = latest.configSnapshot?.sources ?? {};
                 const checks = latest.result.results.filter((r) => !r.id.startsWith("doc_"));
                 return (
                   <>
@@ -430,6 +432,7 @@ function Page_() {
                         </span>
                       ))}
                     </div>
+                    <Sources list={sources.documents} />
                     <div className="group-title">Checks</div>
                     <div className="checks">
                       {checks.map((r) => (
@@ -437,6 +440,7 @@ function Page_() {
                           <div className="check-head"><h3>{r.label}</h3><span className={`pill ${r.status}`}>{STATUS_TEXT[r.status]}</span></div>
                           <div className="check-val">{r.value}</div>
                           <div className="check-rule">Asked: {r.rule}</div>
+                          <Sources list={sources[r.id]} />
                           {r.notes.length > 0 && <ul className="check-notes">{r.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
                           <div className="verdict">Is this right?
                             <button className={`btn small yes ${verdicts[r.id] === true ? "on" : ""}`} onClick={() => answer(r.id, true)}>Yes</button>

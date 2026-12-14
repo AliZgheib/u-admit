@@ -1,5 +1,6 @@
 import type { ProgramDefinition } from "./apply-programs.js";
 import { DEFAULT_CONFIG, NEW_PROGRAM_CONFIG, programConfigSchema, type ProgramConfig } from "./program-config.js";
+import { calendar, E1, EXEMPTION, NAME_CHECK, TEST_AGE, TRANSCRIPTS, W4, W5 } from "./uwindsor-sources.js";
 
 // The University of Windsor programs, as they should be on the site. `npm run programs:apply` compares them
 // with the saved programs and writes the differences. To add a program, add its settings here with a source
@@ -56,6 +57,23 @@ export const MSC_CS: ProgramConfig = program("Master of Science in Computer Scie
   };
   graduateLanguageRules(c);
   c.letters.minCount = 2; // W4
+  c.sources = {
+    documents: [TRANSCRIPTS, W4("MSc Study Plan/Research Statement Form"), W4("Resume or Curriculum Vitae."), W4("Two academic referee assessments.")],
+    names: [NAME_CHECK],
+    statement: [W4("MSc Study Plan/Research Statement Form")],
+    degree: [calendar(259, "A student with minimum 4-year BSc (Honours) degree Computer science or equivalent may be admitted to the program leading to a Master's degree")],
+    average: [calendar(259, "Applicants must have an overall average of at least 70% or equivalent.")],
+    required_subjects: [calendar(259, "Their academic preparation should include the core courses or their equivalent that are part of the BSc Honours program of the School of Computer Science. These include Design and Analysis of Algorithms , Operating Systems, Database Systems, Principles of Programming Languages, and Discrete Mathematics.")],
+    english: [
+      calendar(257, "International applicants to graduate programs in Computer Science must demonstrate English proficiency by meeting or exceeding an IELTS overall score of 6.5 (or equivalent), with no more than one band scores of 6.0, and no band score below 6.0 (or TOEFL of 4.5)."),
+      W4("IBT-92 (a minimum of 23 in each band)"),
+      W4("Minimum Pearson: 65"),
+      E1(),
+      TEST_AGE,
+      EXEMPTION,
+    ],
+    letters: [W4("Two academic referee assessments.")],
+  };
 });
 
 export const PHD_CS: ProgramConfig = program("PhD in Computer Science", (c) => {
@@ -74,6 +92,25 @@ export const PHD_CS: ProgramConfig = program("PhD in Computer Science", (c) => {
   c.average = { minPercent: 77, minGpa4: 3.3, lastYearsPercent: null, lastYears: 3 };
   graduateLanguageRules(c);
   c.letters.minCount = 3; // W5
+  c.sources = {
+    documents: [TRANSCRIPTS, W5("PhD Research Statement Form"), W5("Resume or Curriculum Vitae which includes a list of publications, if any."), W5("Three academic referee assessments.")],
+    names: [NAME_CHECK],
+    statement: [W5("PhD Research Statement Form")],
+    degree: [
+      calendar(262, "applicants must have completed a master's degree in computer science or a closely related field."),
+      calendar(11, "must have either a Master's degree or, in exceptional cases, a four-year Bachelor's degree, or the equivalent"),
+    ],
+    average: [calendar(11, "with a minimum average of 77% (or equivalent).")],
+    english: [
+      calendar(263, "must demonstrate English proficiency by meeting or exceeding an IELTS overall score of 6.5 (or equivalent), with no more than one band scores of 6.0, and no band score below 6.0 (or TOEFL of 4.5 or equivalent)."),
+      W5("IBT-92 (a minimum of 23 in each band)"),
+      W5("Minimum Pearson: 65"),
+      E1(),
+      TEST_AGE,
+      EXEMPTION,
+    ],
+    letters: [W5("Three academic referee assessments.")],
+  };
 });
 
 export const UWINDSOR_PROGRAMS: ProgramDefinition[] = [
