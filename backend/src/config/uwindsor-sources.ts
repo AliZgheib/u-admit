@@ -22,9 +22,9 @@ export const TEST_AGE = W2("All test scores are valid for 2 years from the date 
 export const EXEMPTION = W2("Within the past two years you have completed a university degree at a Canadian institution.");
 export const TRANSCRIPTS = calendar(26, "transcripts of all undergraduate and graduate work");
 
-// The name check is UAdmit's own, so it has no published source; it says so instead.
+// The name check is UAdmit's own, so it has no published source and nothing to quote; it says so instead.
 export const NAME_CHECK: Source = {
-  label: "UAdmit's own check, not a published requirement",
+  label: "UAdmit's own check, not a published requirement: one applicant cannot use another person's documents",
   url: null,
-  quote: "Each document should carry the applicant's own name, so one applicant cannot use another person's report.",
+  quote: null,
 };
