@@ -207,7 +207,7 @@ export const DEFAULT_CONFIG: ProgramConfig = {
     french_test: "off", // for programs at universities that ask for French
     reference_letter: "required", // W2
     resume: "required", // W1: "Resume"
-    identity: "optional", // default
+    identity: "off", // no source asks for an identity document
   },
   degree: {
     minYears: 4, // W6: "a 4-year bachelor degree in Computer Science or related discipline"
