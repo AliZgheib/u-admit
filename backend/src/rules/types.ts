@@ -9,6 +9,8 @@ export interface Course {
   percent: number | null; // null when there is no grade (withdrawn, in progress)
   status: "completed" | "failed" | "withdrawn" | "in_progress";
   term?: string;
+  credits?: number; // the course's credit or unit value, when the transcript shows it
+  year?: number; // the year of study it belongs to, 1 for the first, when the transcript shows it
 }
 
 export interface EnglishResult {

@@ -15,6 +15,8 @@ const transcriptSchema = z.object({
       percent: z.number().nullable(),
       status: z.enum(["completed", "failed", "withdrawn", "in_progress"]),
       term: z.string().nullable(),
+      credits: z.number().nullable(),
+      year: z.number().nullable(),
     }),
   ),
   holderName: z.string().nullable(),
@@ -61,7 +63,9 @@ const TASKS: Partial<Record<DocType, string>> = {
 - percent: the numeric grade only when the transcript shows a percentage. If it shows only a letter or a GPA value for that course, use null.
 - status: "failed" for a failing grade, "withdrawn" for W or similar, "in_progress" when there is no final grade yet, otherwise "completed".
 - average: the overall or cumulative average the transcript states. scale is "percent" when given as a percentage, "gpa4" when given as a GPA out of 4.0. Use null when no overall figure is stated.
-- term: the term or year if shown, otherwise null.${NAME_LINE}`,
+- term: the term or year if shown, otherwise null.
+- credits: the course's credit, unit or hour value when the transcript shows one, otherwise null.
+- year: the year of study the course belongs to, 1 for the first year, when the transcript shows it: from year headings, or from semester numbers (semesters 1 and 2 are year 1, 3 and 4 are year 2, and so on), or from dated terms counted in academic years from the first term. Use null when it is not clear.${NAME_LINE}`,
   english_test: `This is an English test report. test is ielts, toefl, toefl_2026, duolingo or pearson (Pearson PTE Academic). overall is the overall score.
 listening, reading, writing and speaking are the four part scores when the report lists them, otherwise null.
 For a TOEFL iBT report: test is toefl when the scores are on the 0 to 120 scale (parts out of 30), and toefl_2026 when they are on the 1 to 6 scale. A 1 to 6 report may also print a comparable 0 to 120 total; for toefl_2026 give only the 1 to 6 scores.

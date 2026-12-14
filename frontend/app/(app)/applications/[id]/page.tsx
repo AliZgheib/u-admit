@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Documents from "@/components/Documents";
+import Sources from "@/components/Sources";
 import IntakeFields from "@/components/IntakeFields";
 import { json, useApi } from "@/lib/api";
 import { joinIntake, splitIntake } from "@/lib/intake";
@@ -54,6 +55,9 @@ function Page_() {
   const [facts, setFacts] = useState<Facts | null>(null);
   const [evals, setEvals] = useState<EvaluationRow[]>([]);
   const [decs, setDecs] = useState<DecisionRow[]>([]);
+  // What changed since the latest evaluation, so old results are not taken for current ones. null: never evaluated.
+  const [changed, setChanged] = useState<{ facts: boolean; settings: boolean } | null>(null);
+  const [programVersion, setProgramVersion] = useState(0);
   const [programName, setProgramName] = useState("");
   const [statementMinWords, setStatementMinWords] = useState(0);
   // The final years the program's second average route covers; null when it has no such route.
@@ -86,7 +90,7 @@ function Page_() {
 
   const load = useCallback(async () => {
     try {
-      const d = await api<{ application: ApplicationRow; program: { id: string; name: string; documents: Record<DocType, Requirement>; statementMinWords: number; lastYears: number | null } | null; evaluations: EvaluationRow[]; decisions: DecisionRow[] }>(`/applications/${id}`);
+      const d = await api<{ application: ApplicationRow; program: { id: string; name: string; version: number; documents: Record<DocType, Requirement>; statementMinWords: number; lastYears: number | null } | null; evaluations: EvaluationRow[]; decisions: DecisionRow[]; changedSince: { facts: boolean; settings: boolean } | null }>(`/applications/${id}`);
       setApp(d.application);
       const split = splitIntake(d.application.intake);
       setIntakeTerm(split.term);
@@ -94,6 +98,8 @@ function Page_() {
       setFacts(d.application.facts);
       setEvals(d.evaluations);
       setDecs(d.decisions);
+      setChanged(d.changedSince);
+      setProgramVersion(d.program?.version ?? 0);
       setProgramName(d.program?.name ?? "");
       setStatementMinWords(d.program?.statementMinWords ?? 0);
       setLastYears(d.program?.lastYears ?? null);
@@ -114,6 +120,18 @@ function Page_() {
   useEffect(() => {
     load();
   }, [load]);
+  // Rechecks the evaluations and whether they are current, leaving the facts in the form as they are.
+  const refreshStatus = useCallback(async () => {
+    try {
+      const d = await api<{ evaluations: EvaluationRow[]; decisions: DecisionRow[]; changedSince: { facts: boolean; settings: boolean } | null; program: { version: number } | null }>(`/applications/${id}`);
+      setEvals(d.evaluations);
+      setDecs(d.decisions);
+      setChanged(d.changedSince);
+      setProgramVersion(d.program?.version ?? 0);
+    } catch {
+      // The next full load shows any error.
+    }
+  }, [api, id]);
 
   if (!app || !facts) return msg ? <div className="msg err">{msg.text}</div> : <div className="empty">Loading...</div>;
 
@@ -194,10 +212,21 @@ function Page_() {
   const setCourse = (i: number, patch: Partial<Course>) => set({ transcript: { ...tr, courses: tr.courses.map((c, j) => (j === i ? { ...c, ...patch } : c)) } });
 
   const sum = latest ? counts(latest.result.summary) : null;
+  const outOfDate = !!latest && !!changed && (changed.facts || changed.settings);
+  const why = [
+    changed?.facts ? "the latest documents or facts" : "",
+    changed?.settings && latest ? `the program's current settings (these results used version ${latest.programVersion}, it is now version ${programVersion})` : "",
+  ].filter(Boolean).join(" and ");
+  const staleNote = outOfDate && (
+    <div className="msg info" style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
+      <span>These results were run before {why}. Evaluate again to see current results.</span>
+      <button className="btn small" disabled={busy} onClick={evaluate}>Evaluate again</button>
+    </div>
+  );
   const sumTotal = sum ? sum.met + sum.concern + sum.missing + sum.unclear : 0;
   const steps = [
     { name: "Documents", sub: docCount === null ? "" : `${docCount} file${docCount === 1 ? "" : "s"}`, done: (docCount ?? 0) > 0 },
-    { name: "Applicant facts", sub: latest ? "Evaluated" : "Check what was read", done: !!latest },
+    { name: "Applicant facts", sub: latest ? (outOfDate ? "Changed since evaluated" : "Evaluated") : "Check what was read", done: !!latest && !outOfDate },
     { name: "Results", sub: sum ? (sum.concern + sum.missing + sum.unclear === 0 ? `All ${sumTotal} met` : `${sum.met} of ${sumTotal} met`) : "Not run yet", done: decs.length > 0 },
     { name: "Decision", sub: decs[0] ? OUTCOME_LABELS[decs[0].outcome] : "Not decided yet", done: decs.length > 0 },
   ];
@@ -222,7 +251,7 @@ function Page_() {
 
       {step === 0 && (
         <>
-          <Documents applicationId={id} facts={facts} setFacts={setFacts} onChanged={load} onCount={setDocCount} hidden={notAsked} />
+          <Documents applicationId={id} facts={facts} setFacts={setFacts} onChanged={load} onUpdated={refreshStatus} onCount={setDocCount} hidden={notAsked} />
         </>
       )}
       {step === 1 && (
@@ -280,7 +309,7 @@ function Page_() {
                   <input type="number" step="0.01" value={tr.lastYearsAverage ?? ""} onChange={(e) => set({ transcript: { ...tr, lastYearsAverage: num(e.target.value) } })} /></div>
                 )}
               </div>
-              {lastYears !== null && <p className="hint">Only needed when the overall average is below the minimum. This program also accepts a strong average over the final years.</p>}
+              <p className="hint">Leave an average empty when the transcript does not state it: UAdmit computes it from the course grades{lastYears !== null ? ", and the final years from each course's year of study" : ""}.{lastYears !== null ? " This program also accepts a strong average over the final years, which only matters when the overall average is below the minimum." : ""}</p>
               <div className="courses-line">
                 <span className="hint">
                   {tr.courses.length === 0
@@ -303,14 +332,16 @@ function Page_() {
                 <div className="modal-body">
                   <label className="inline"><input type="checkbox" checked={onlyFlagged} onChange={(e) => setOnlyFlagged(e.target.checked)} /> Only failed, withdrawn and in progress</label>
                   <table style={{ marginTop: 10 }}>
-                    <thead><tr><th>Code</th><th>Title</th><th>Grade %</th><th>Status</th><th /></tr></thead>
+                    <thead><tr><th>Code</th><th>Title</th><th>Grade %</th><th>Year</th><th>Credits</th><th>Status</th><th /></tr></thead>
                     <tbody>
                       {tr.courses.map((c, i) => (!onlyFlagged || c.status !== "completed" ? (
                         <tr key={i} className={c.status === "completed" ? "" : "flag"}>
                           <td><input value={c.code} onChange={(e) => setCourse(i, { code: e.target.value })} /></td>
                           <td><input value={c.title} onChange={(e) => setCourse(i, { title: e.target.value })} /></td>
-                          <td><input type="number" value={c.percent ?? ""} onChange={(e) => setCourse(i, { percent: num(e.target.value) ?? null })} /></td>
-                          <td><select value={c.status} onChange={(e) => setCourse(i, { status: e.target.value as Course["status"] })}>
+                          <td><input type="number" style={{ width: 80 }} value={c.percent ?? ""} onChange={(e) => setCourse(i, { percent: num(e.target.value) ?? null })} /></td>
+                          <td><input type="number" min={1} max={8} aria-label="Year of study" style={{ width: 60 }} value={c.year ?? ""} onChange={(e) => { const n = num(e.target.value); setCourse(i, { year: n !== undefined && Number.isInteger(n) && n >= 1 && n <= 8 ? n : undefined }); }} /></td>
+                          <td><input type="number" min={0} step="0.5" aria-label="Credits" style={{ width: 70 }} value={c.credits ?? ""} onChange={(e) => { const n = num(e.target.value); setCourse(i, { credits: n !== undefined && n >= 0 ? n : undefined }); }} /></td>
+                          <td><select style={{ minWidth: 130 }} value={c.status} onChange={(e) => setCourse(i, { status: e.target.value as Course["status"] })}>
                             <option value="completed">completed</option><option value="failed">failed</option><option value="withdrawn">withdrawn</option><option value="in_progress">in progress</option></select></td>
                           <td><button className="btn small" onClick={() => set({ transcript: { ...tr, courses: tr.courses.filter((_, j) => j !== i) } })}>Remove</button></td>
                         </tr>
@@ -370,6 +401,7 @@ function Page_() {
       )}
       {step === 2 && (
         <>
+          {staleNote}
           <div className="panel">
             <header><h2>What the tool found</h2>{latest && <span className="hint">{new Date(latest.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}, settings v{latest.programVersion}</span>}</header>
             <div className="body">
@@ -387,6 +419,7 @@ function Page_() {
               })()}
               {!latest ? <p className="hint">Not evaluated yet. Fill in the facts and choose Save and evaluate.</p> : (() => {
                 const docRows = latest.result.results.filter((r) => r.id.startsWith("doc_"));
+                const sources = latest.configSnapshot?.sources ?? {};
                 const checks = latest.result.results.filter((r) => !r.id.startsWith("doc_"));
                 return (
                   <>
@@ -399,6 +432,7 @@ function Page_() {
                         </span>
                       ))}
                     </div>
+                    <Sources list={sources.documents} />
                     <div className="group-title">Checks</div>
                     <div className="checks">
                       {checks.map((r) => (
@@ -407,6 +441,7 @@ function Page_() {
                           <div className="check-val">{r.value}</div>
                           <div className="check-rule">Asked: {r.rule}</div>
                           {r.notes.length > 0 && <ul className="check-notes">{r.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
+                          <Sources list={sources[r.id]} />
                           <div className="verdict">Is this right?
                             <button className={`btn small yes ${verdicts[r.id] === true ? "on" : ""}`} onClick={() => answer(r.id, true)}>Yes</button>
                             <button className={`btn small no ${verdicts[r.id] === false ? "on" : ""}`} onClick={() => answer(r.id, false)}>No</button>
@@ -446,10 +481,11 @@ function Page_() {
       )}
       {step === 3 && (
         <>
+          {staleNote}
           <div className="panel">
             <header><h2>Reviewer decision</h2></header>
             <div className="body">
-              <p className="hint" style={{ marginTop: 0 }}>The tool does not decide. Choose the outcome and add a reason if you like.</p>
+              <p className="hint" style={{ marginTop: 0 }}>UAdmit does not admit or reject anyone. The Registrar makes the final decision in the university&apos;s admission portal. Choose your outcome and add a reason if you like.</p>
               <div className="seg">
                 {OUTCOMES.map((o) => <button key={o} className={outcome === o ? "on" : ""} onClick={() => setOutcome(o)}>{OUTCOME_LABELS[o]}</button>)}
               </div>

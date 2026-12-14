@@ -222,6 +222,12 @@ td a { font-weight: 600; }
 .check-val { margin-top: 4px; font-weight: 600; overflow-wrap: anywhere; }
 .check-rule { margin-top: 2px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .check-notes { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; color: var(--muted); overflow-wrap: anywhere; }
+/* where a rule is published: one folded line under a check, open on the program page */
+.sources { margin-top: 4px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.sources summary { cursor: pointer; width: fit-content; }
+.sources ul { margin: 4px 0 0; padding-left: 18px; }
+.sources li { margin: 2px 0; }
+.sources q { display: block; font-style: italic; }
 .check .verdict { margin-top: 8px; display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; }
 /* decision and evaluation history */
 .hist { list-style: none; margin: 16px 0 0; padding: 0; border-top: 1px solid var(--line-soft); }

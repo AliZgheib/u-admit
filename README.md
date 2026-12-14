@@ -113,10 +113,10 @@ Each program is saved the way the Programs page saves it: the settings are check
 
 ## Limits
 
-- Only transcripts, English test reports and degree certificates are read. Other documents are stored and counted, not read. Staff type in the statement word count and the average over the final years.
+- Only transcripts, English test reports and degree certificates are read. Other documents are stored and counted, not read. Staff type in the statement word count.
 - Reading a document sends the file to the Anthropic API.
 - Files are stored in the database, one file of up to 4 MB per upload (PDF, PNG, JPEG or WEBP).
-- The average is compared as the transcript states it: a percentage, or a GPA out of 4.0 against an equivalent the admin sets. Other scales are not converted.
+- The average is compared as the transcript states it: a percentage, or a GPA out of 4.0 against an equivalent the admin sets. Other scales are not converted. When the transcript states no average, it is computed from the course grades that have a percentage, and so is the average over the final years from each course's year of study ([method](docs/programs.md#how-averages-are-computed)).
 - Main-subject courses are found by their code prefix and core courses by words in their title, so the reviewer confirms both.
 - The intake is chosen when the application is created and cannot be changed later.
 - A new university starts with no program. The first one an admin adds starts from the Master of Applied Computing defaults.

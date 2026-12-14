@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { calendar, E1, EXEMPTION, NAME_CHECK, TEST_AGE, TRANSCRIPTS, W1, W2, W3 } from "./uwindsor-sources.js";
 
 // Everything an admin can change lives here. The rules engine reads only this object,
 // so changing a setting never needs a code change.
@@ -29,6 +30,8 @@ export const DOC_LABELS: Record<DocType, string> = {
 // required: must be present. optional: may be present. off: not asked for.
 const requirement = z.enum(["required", "optional", "off"]);
 const month = z.number().int().min(1).max(12);
+// A published source: its name, a link (null for UAdmit's own checks) and the words it uses, quoted exactly.
+const source = z.object({ label: z.string().min(1), url: z.url().nullable(), quote: z.string().nullable() });
 
 // The tests the tool knows. A program accepts the tests of its language. A CEFR test reports a level
 // (A1 to C2) instead of a score; a level is stored as its position, A1 = 1 up to C2 = 6.
@@ -151,9 +154,13 @@ export const programConfigSchema = z.object({
   termStartMonth: z
     .object({ winter: month, summer: month, fall: month })
     .default({ winter: 1, summer: 5, fall: 9 }),
+  // Where each check's rule is published, by the check's id ("average", "english", ...), and "documents" for the
+  // list of documents asked for. The results show them beside each check. A program saved before has none.
+  sources: z.record(z.string(), z.array(source)).default({}),
 });
 
 export type ProgramConfig = z.infer<typeof programConfigSchema>;
+export type Source = z.infer<typeof source>;
 
 // A program saved before a setting existed gets that setting's default here. Each new setting's
 // default keeps the old behaviour, so a saved program only changes when an admin changes it.
@@ -272,6 +279,30 @@ export const DEFAULT_CONFIG: ProgramConfig = {
   letters: { minCount: 2 }, // W2: "two to three individuals, depending on your program"; no MAC page gives a number
   statement: { minWords: 0 },
   termStartMonth: { winter: 1, summer: 5, fall: 9 }, // default, confirm with the Academic Calendar
+  sources: {
+    documents: [
+      TRANSCRIPTS,
+      calendar(257, "Applicants are required to include a 'statement of interest' (maximum 2 pages)"),
+      W1("Resume"),
+      W2("You will be required to seek two to three individuals, depending on your program"),
+    ],
+    names: [NAME_CHECK],
+    statement: [calendar(257, "Applicants are required to include a 'statement of interest' (maximum 2 pages) with their application that includes a description of a major technology project they have undertaken in the past 3 years.")],
+    degree: [calendar(257, "a 4-year bachelor degree in Computer Science or related discipline")],
+    average: [calendar(257, "with a minimum major average of 70% or an average of 77% or better in the last 2 years of study")],
+    main_subject_grades: [W1("having 5 or more grades below 70% in computer science courses, will significantly decrease your chances for admission to this program.")],
+    failed_courses: [W1("applicants with 2 or more backlogs in computer science core courses will not be admitted.")],
+    english: [
+      calendar(257, "International applicants to graduate programs in Computer Science must demonstrate English proficiency by meeting or exceeding an IELTS overall score of 6.5 (or equivalent), with no more than one band scores of 6.0, and no band score below 6.0 (or TOEFL of 4.5)."),
+      W1("Minimum TOEFL: IBT-92 (a minimum of 23 in each band)"),
+      W1("Minimum Pearson: 65"),
+      W3("120 overall"), // the Duolingo minimum
+      E1(), // why IBT-92 still applies to a TOEFL taken before 21 Jan 2026
+      TEST_AGE,
+      EXEMPTION,
+    ],
+    letters: [W2("You will be required to seek two to three individuals, depending on your program")],
+  },
 };
 
 // The starting point for a new program: no document is asked for and nothing is assumed about the subject. An empty list or a 0 means "not checked", so the admin turns on
@@ -311,4 +342,5 @@ export const NEW_PROGRAM_CONFIG: ProgramConfig = {
   letters: { minCount: 0 },
   statement: { minWords: 0 },
   termStartMonth: { winter: 1, summer: 5, fall: 9 },
+  sources: {},
 };

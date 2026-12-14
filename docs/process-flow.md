@@ -113,7 +113,7 @@ The application opens on four steps. Staff can move between them at any time. An
 Check every value against the documents, correct it, and fill in what the documents do not state.
 
 - **Degree**: degree, field, program length (only when you can confirm it), level, country of the institution, date awarded.
-- **Transcript**: the overall average as stated (a percentage, or a GPA out of 4.0), the average over the final years, and the courses. The final-years average is shown only for a program that accepts that route, and is only needed when the overall average is below the minimum. Courses can be edited, added, or pasted as `code, title, grade` lines, with `W` for withdrawn. A pasted grade below 60 is marked failed, so check the status against the transcript.
+- **Transcript**: the overall average as stated (a percentage, or a GPA out of 4.0), the average over the final years, and the courses. The final-years average is shown only for a program that accepts that route, and is only needed when the overall average is below the minimum. Either average can be left empty: UAdmit then computes it from the course grades, and the final years from each course's year of study. Courses, with their year of study and credits, can be edited, added, or pasted as `code, title, grade` lines, with `W` for withdrawn. A pasted grade below 60 is marked failed, so check the status against the transcript.
 - **English test results**: test, overall score, the four parts, test date. Leave the parts empty for a test that does not report them. For TOEFL, pick the scale the report uses: 0 to 120 for tests taken before 21 Jan 2026, 1 to 6 from that date.
 - **Statement word count**: shown only when the program sets a minimum.
 

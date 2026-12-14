@@ -114,8 +114,9 @@ test("average: a program saved with the old three-year setting keeps three years
   assert.match(get(evaluate(read, averages(68, 79), asOf), "average").rule, /77% over the last 3 years$/);
 });
 
-test("average: no average entered is missing", () => {
-  const f: Facts = { ...facts, transcript: { ...facts.transcript!, average: undefined } };
+// With graded courses the average is computed instead (average.test.ts), so this transcript has none.
+test("average: no average stated and no graded course is missing", () => {
+  const f: Facts = { ...facts, transcript: { average: undefined, courses: [course("CSCI250", "Introduction to Programming", null, "withdrawn")] } };
   assert.equal(get(evaluate(DEFAULT_CONFIG, f, asOf), "average").status, "missing");
 });
 
@@ -205,6 +206,19 @@ test("backlogs: a withdrawn retake does not clear a fail, a failed course outsid
   const r = get(evaluate(DEFAULT_CONFIG, f, asOf), "failed_courses");
   assert.equal(r.status, "met");
   assert.equal(r.value, "1 not passed later");
+});
+
+// A transcript with no main-subject grades (for example another document uploaded as a transcript) shows no
+// backlog because nothing was read, so it must not appear met.
+test("backlogs: a transcript with no courses is not found, not met", () => {
+  const r = get(evaluate(DEFAULT_CONFIG, { ...facts, transcript: { courses: [] } }, asOf), "failed_courses");
+  assert.equal(r.status, "missing");
+  assert.equal(r.value, "no grades found in the main subject");
+});
+
+test("backlogs: courses only outside the main subject are not found, not met", () => {
+  const r = get(evaluate(DEFAULT_CONFIG, { ...facts, transcript: { courses: [course("HIST101", "World History", 40, "failed")] } }, asOf), "failed_courses");
+  assert.equal(r.status, "missing");
 });
 
 test("backlogs: a program saved before this check does not run it", () => {

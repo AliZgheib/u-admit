@@ -7,7 +7,8 @@ import { CEFR_LEVELS, DOC_LABELS, DOC_TYPES, TEST_INFO, TEST_LABELS, type Course
 
 const READABLE: DocType[] = ["transcript", "english_test", "french_test", "degree_certificate"];
 
-type TranscriptRead = { average: { value: number; scale: "percent" | "gpa4" } | null; courses: (Omit<Course, "term"> & { term: string | null })[] };
+// credits and year are absent in readings made before they were added.
+type TranscriptRead = { average: { value: number; scale: "percent" | "gpa4" } | null; courses: (Omit<Course, "term" | "credits" | "year"> & { term: string | null; credits?: number | null; year?: number | null })[] };
 type EnglishRead = { test: EnglishResult["test"]; overall: number; listening: number | null; reading: number | null; writing: number | null; speaking: number | null; testDate: string | null };
 // country, awardedOn and level are absent in readings made before they were added.
 type DegreeLevel = "bachelor" | "master" | "doctorate";
@@ -61,7 +62,16 @@ function applyReading(type: DocType, x: unknown, facts: Facts, docId: string): F
         average: t.average ?? undefined,
         // Typed in by staff, not read from the file, so a new reading keeps it.
         lastYearsAverage: facts.transcript?.lastYearsAverage,
-        courses: t.courses.map((c) => ({ code: c.code, title: c.title, percent: c.percent, status: c.status, ...(c.term ? { term: c.term } : {}) })),
+        courses: t.courses.map((c) => ({
+          code: c.code,
+          title: c.title,
+          percent: c.percent,
+          status: c.status,
+          ...(c.term ? { term: c.term } : {}),
+          // Kept only when they make sense, so a misread value cannot block saving the facts.
+          ...(c.credits != null && c.credits >= 0 ? { credits: c.credits } : {}),
+          ...(c.year != null && Number.isInteger(c.year) && c.year >= 1 && c.year <= 8 ? { year: c.year } : {}),
+        })),
         sourceDocId: docId,
       },
     };
@@ -110,6 +120,7 @@ export default function Documents({
   facts,
   setFacts,
   onChanged,
+  onUpdated,
   onCount,
   hidden = [],
 }: {
@@ -117,6 +128,9 @@ export default function Documents({
   facts: Facts;
   setFacts: (f: Facts) => void;
   onChanged: () => void;
+  // Called after an upload or a reading, which can make the latest results out of date. Unlike onChanged,
+  // the page must not reload the facts here: they may hold edits that are not saved yet.
+  onUpdated?: () => void;
   onCount?: (n: number) => void;
   // Document types the program does not ask for. They are left out of the type list.
   hidden?: DocType[];
@@ -226,6 +240,8 @@ export default function Documents({
       await load();
       if (READABLE.includes(row.type)) await readAndAdd(row, "Uploaded. ");
       else setMsg({ kind: "ok", text: "Uploaded." });
+      // A new file changes what the rules would see, so the page rechecks whether the results are current.
+      onUpdated?.();
     } catch (e) {
       fail(e, "Upload failed");
     } finally {
@@ -240,6 +256,7 @@ export default function Documents({
     setMsg(null);
     try {
       await readAndAdd(d, "");
+      onUpdated?.();
     } catch (e) {
       fail(e, "Could not read the document");
     } finally {
@@ -255,6 +272,7 @@ export default function Documents({
     try {
       const { used, skipped } = await addToForm(list);
       await load();
+      onUpdated?.();
       if (skipped.length) setMsg({ kind: "err", text: `${skipped.join(", ")}: the test date was not found in the document, so enter this result by hand.` });
       else if (used.length) setMsg({ kind: "ok", text: "Added to the form. Check the values on the next step." });
     } catch (e) {

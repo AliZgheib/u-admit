@@ -14,6 +14,7 @@ import { nameMatch } from "./names.js";
 import type { Facts } from "./rules/types.js";
 import { emptyFacts, factsSchema } from "./rules/facts-schema.js";
 import { intakeError } from "./rules/intake.js";
+import { changedSince } from "./rules/stale.js";
 
 const wrap =
   (fn: (req: Request, res: Response) => Promise<void>): RequestHandler =>
@@ -351,7 +352,10 @@ router.get("/applications/:id", wrap(async (req, res) => {
   const prog = await programInOrg(app.programId, actorOf(res).orgId);
   // lastYears: the years the second average route covers, or null when the program does not offer it.
   const lastYears = prog && prog.config.average.lastYearsPercent !== null ? prog.config.average.lastYears : null;
-  res.json({ application: app, program: prog ? { id: prog.id, name: prog.name, documents: prog.config.documents, statementMinWords: prog.config.statement.minWords, lastYears } : null, evaluations: evals, decisions: decs });
+  // Whether the latest results still match the application and its program, or were run before a change.
+  const latest = evals[0];
+  const changed = latest && prog ? changedSince(latest, await effectiveFacts(app), prog.version) : null;
+  res.json({ application: app, program: prog ? { id: prog.id, name: prog.name, version: prog.version, documents: prog.config.documents, statementMinWords: prog.config.statement.minWords, lastYears } : null, evaluations: evals, decisions: decs, changedSince: changed });
 }));
 
 // Changes the intake. A decided application keeps the intake it was decided under.

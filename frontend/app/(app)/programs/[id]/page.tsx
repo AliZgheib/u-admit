@@ -6,7 +6,23 @@ import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { useMe } from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
 import { CEFR_LEVELS, DOC_LABELS, DOC_TYPES, TEST_INFO, TEST_KEYS, TEST_LABELS, type DocType, type Language, type ProgramConfig, type ProgramRow, type Requirement } from "@/lib/types";
+import Sources from "@/components/Sources";
 
+// The checks a source can belong to, named as the results name them.
+const CHECK_NAMES: Record<string, string> = {
+  documents: "Documents asked for",
+  names: "Name on documents",
+  statement: "Statement of interest",
+  degree: "Degree",
+  average: "Academic average",
+  main_subject_grades: "Main subject grades",
+  failed_courses: "Backlogs",
+  required_subjects: "Required subjects",
+  english: "English tests",
+  french: "French tests",
+  letters: "Reference letters",
+};
+const order = (id: string) => { const i = Object.keys(CHECK_NAMES).indexOf(id); return i < 0 ? 99 : i; };
 
 const num = (v: string): number => (v.trim() === "" || Number.isNaN(Number(v)) ? 0 : Number(v));
 const list = (v: string) => v.split(",").map((s) => s.trim()).filter(Boolean);
@@ -349,6 +365,21 @@ function Program() {
         <div style={{ display: "flex", gap: 10 }}>
           <button className="btn primary" disabled={busy} onClick={save}>Save settings</button>
           <button className="btn" disabled={busy} onClick={() => { setCfg(row.config); setEditing(false); setMsg(null); }}>Cancel</button>
+        </div>
+      )}
+      {c.sources && Object.keys(c.sources).length > 0 && (
+        <div className="panel" style={{ marginTop: 18 }}>
+          <header><h2>Sources</h2></header>
+          <div className="body">
+            <p className="hint" style={{ margin: "0 0 10px" }}>Where each requirement is published. Each check on the results links to these. They come with the program&apos;s settings and cannot be changed on this page.</p>
+            {/* In the order the results show the checks; any other key last. */}
+            {Object.entries(c.sources).sort(([a], [b]) => order(a) - order(b)).map(([id, list]) => (
+              <div key={id} style={{ marginBottom: 10 }}>
+                <strong>{CHECK_NAMES[id] ?? id}</strong>
+                <Sources list={list} open />
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </>

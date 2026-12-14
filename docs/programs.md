@@ -4,7 +4,7 @@ The graduate programs of the School of Computer Science at the University of Win
 
 **The reference is the Graduate Calendar, Winter 2027 (W6).** It is the newest source and has every program in one file (team decision, 13 Dec 2026). Where the calendar states a rule, the calendar wins. Where it is silent, the rule comes from the source the calendar points to (the Senate's English policy) or from the program's own Graduate Studies page and the admission page for all graduate programs.
 
-The settings are kept in code with their sources, in [uwindsor-programs.ts](../backend/src/config/uwindsor-programs.ts) (MAC is `DEFAULT_CONFIG` in [program-config.ts](../backend/src/config/program-config.ts)). The tests in [cs-programs.test.ts](../backend/src/rules/cs-programs.test.ts) show they give the expected results. To put them on the site, run `npm run programs:apply` in `backend` (see [Programs from code](../README.md#programs-from-code) in the README): it shows the changes first, then saves them the way the Programs page does.
+The settings are kept in code with their sources, in [uwindsor-programs.ts](../backend/src/config/uwindsor-programs.ts) (MAC is `DEFAULT_CONFIG` in [program-config.ts](../backend/src/config/program-config.ts)). Each program also carries its sources ([uwindsor-sources.ts](../backend/src/config/uwindsor-sources.ts)): every check on the results has a **Source** line that opens the page and shows the words it quotes, and the program page lists them. Every quote was checked word for word against its page. The tests in [cs-programs.test.ts](../backend/src/rules/cs-programs.test.ts) show they give the expected results. To put them on the site, run `npm run programs:apply` in `backend` (see [Programs from code](../README.md#programs-from-code) in the README): it shows the changes first, then saves them the way the Programs page does.
 
 - [Sources](#sources)
 - [Summary](#summary)
@@ -13,6 +13,7 @@ The settings are kept in code with their sources, in [uwindsor-programs.ts](../b
 - [PhD in Computer Science](#phd-in-computer-science)
 - [What changed when the calendar became the reference](#what-changed-when-the-calendar-became-the-reference)
 - [TOEFL's new score scale](#toefls-new-score-scale)
+- [How averages are computed](#how-averages-are-computed)
 - [What the settings cannot express](#what-the-settings-cannot-express)
 
 ## Sources
@@ -21,7 +22,7 @@ All read 13 Dec 2026 (W1 to W3 also on 12 Dec). No web page shows a "last update
 
 | Code | Source | Used for |
 |---|---|---|
-| W6 | [Graduate Calendar, Winter 2027](https://www.uwindsor.ca/secretariat/sites/uwindsor.ca.secretariat/files/graduate_calendar_winter_2027_0.pdf): Computer Science, pp. 257 to 263; PhD rules, p. 10; documents, p. 26 | **The reference** |
+| W6 | [Graduate Calendar, Winter 2027](https://www.uwindsor.ca/secretariat/sites/uwindsor.ca.secretariat/files/graduate_calendar_winter_2027_0.pdf): Computer Science, pp. 257 to 263; PhD rules, p. 11; documents, p. 26 | **The reference** |
 | W1 | [Graduate Studies: Applied Computing (MAC)](https://www.uwindsor.ca/graduate-studies/305/applied-computing) | MAC rules the calendar does not state |
 | W2 | [Graduate Studies: admission requirements, all graduate programs](https://www.uwindsor.ca/graduate-studies/346/admission-requirements) | Test age, exemptions, references, PhD average |
 | W3 | [Future Students: Master of Applied Computing](https://www.future.uwindsor.ca/program/master-of-applied-computing/) | MAC's Duolingo minimum |
@@ -39,10 +40,10 @@ In the tables, **Set?** is Yes when a setting checks the requirement as publishe
 
 | Program | Requirements | Yes | Partly | No |
 |---|---|---|---|---|
-| MAC | 17 | 11 | 4 | 2 |
+| MAC | 17 | 12 | 3 | 2 |
 | MSc | 15 | 11 | 1 | 3 |
 | PhD | 17 | 10 | 2 | 5 |
-| **All** | **49** | **32** | **7** | **10** |
+| **All** | **49** | **33** | **6** | **10** |
 
 Of the 10 that cannot be set:
 
@@ -60,8 +61,8 @@ Program name on the site: "Master of Applied Computing (MAC)".
 | Requirement as published | Source | Setting and value | Set? |
 |---|---|---|---|
 | "a 4-year bachelor degree in Computer Science or related discipline" | W6 | Minimum degree length 4; accepted fields: computer science, software engineering, computer engineering, information technology, information systems, data science, mathematics (the list is ours: W6 says "related discipline") | Yes |
-| "a minimum major average of 70%" | W6 | Minimum average 70%; minimum GPA 3.0 (not published). The tool compares the average the transcript states, which may be the overall average, not the major average | Partly |
-| "or an average of 77% or better in the last 2 years of study" | W6 | Or, over the final years: 77%; final years counted: 2. Staff type this average in | Partly |
+| "a minimum major average of 70%" | W6 | Minimum average 70%; minimum GPA 3.0 (not published). The tool uses the average the transcript states, which may be the overall average, not the major average; when the transcript states none, it is [computed](#how-averages-are-computed) from all the course grades. No source lists MAC's core courses, so a major average cannot be computed | Partly |
+| "or an average of 77% or better in the last 2 years of study" | W6 | Or, over the final years: 77%; final years counted: 2. [Computed](#how-averages-are-computed) from each course's year of study, unless staff type it in | Yes |
 | A "statement of interest" | W6 | Statement of interest: required | Yes |
 | The statement is "maximum 2 pages" and describes "a major technology project they have undertaken in the past 3 years" | W6 | None: no maximum length; the content is for the reviewer | No |
 | A degree in another field qualifies after UWindsor's one-year "Bachelor of Computer Science for University Graduates program with a 70% average or better" | W6 | None: such a degree shows **Needs review** | No |
@@ -149,6 +150,19 @@ The tool has one test for each scale: **TOEFL iBT, 0 to 120** for tests taken be
 
 The Senate's policy for all programs (S1) also asks for a writing score of 4.0. The settings apply one part minimum to all four parts, so that alone cannot be set: the reviewer checks the writing score.
 
+## How averages are computed
+
+SRS FR-04; agreed 14 Dec 2026, after Priyanka's test cases TC-11 and TC-12 asked for the method.
+
+- **The overall average** the transcript states is used when it states one. Otherwise it is computed from the courses.
+- **The average over the final years** staff type in is used when they type one. Otherwise it is computed from the courses whose year of study is among the program's final years (MAC: 2), counted back from the last year the transcript shows. It is computed only when every counted course has a year; the reader takes it from year or semester headings (semesters 1 and 2 are year 1).
+- **Which courses count:** every graded attempt with a percentage, completed or failed. Withdrawn and in-progress courses have no grade; a course graded only by a letter or a GPA is left out, and the note says how many.
+- **Retakes** count as the program's retake setting says (MAC: the latest attempt).
+- **Weighting:** by credits when every counted course shows its credits, otherwise a plain mean; the note says which.
+- **Rounding:** to one decimal place. The rounded value is the one compared, as the reviewer sees it.
+
+The result says "(computed)" and its note gives the number of courses and the method, so the reviewer can check it against the transcript.
+
 ## What the settings cannot express
 
 | Gap | Programs | What the reviewer does now | What would close it |
@@ -161,5 +175,5 @@ The Senate's policy for all programs (S1) also asks for a writing score of 4.0. 
 | A Duolingo minimum | MSc and PhD | Judges the result | A published minimum |
 | TOEFL writing of at least 4.0 | All | Checks the writing score | A minimum for one part |
 | Which degree the average comes from | PhD | Enters the master's average | More than one transcript per application |
-| The major average, and the average over the final years | MAC | Types the averages in | Computing them from the courses (FR-04 in the SRS) |
+| The major average | MAC | Uses the overall average, stated or computed | A published list of MAC's core courses |
 | Which courses are "core" for backlogs | MAC | Confirms the failed courses listed | A published list of core courses |
