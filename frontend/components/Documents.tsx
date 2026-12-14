@@ -110,6 +110,7 @@ export default function Documents({
   facts,
   setFacts,
   onChanged,
+  onUpdated,
   onCount,
   hidden = [],
 }: {
@@ -117,6 +118,9 @@ export default function Documents({
   facts: Facts;
   setFacts: (f: Facts) => void;
   onChanged: () => void;
+  // Called after an upload or a reading, which can make the latest results out of date. Unlike onChanged,
+  // the page must not reload the facts here: they may hold edits that are not saved yet.
+  onUpdated?: () => void;
   onCount?: (n: number) => void;
   // Document types the program does not ask for. They are left out of the type list.
   hidden?: DocType[];
@@ -226,6 +230,8 @@ export default function Documents({
       await load();
       if (READABLE.includes(row.type)) await readAndAdd(row, "Uploaded. ");
       else setMsg({ kind: "ok", text: "Uploaded." });
+      // A new file changes what the rules would see, so the page rechecks whether the results are current.
+      onUpdated?.();
     } catch (e) {
       fail(e, "Upload failed");
     } finally {
@@ -240,6 +246,7 @@ export default function Documents({
     setMsg(null);
     try {
       await readAndAdd(d, "");
+      onUpdated?.();
     } catch (e) {
       fail(e, "Could not read the document");
     } finally {
@@ -255,6 +262,7 @@ export default function Documents({
     try {
       const { used, skipped } = await addToForm(list);
       await load();
+      onUpdated?.();
       if (skipped.length) setMsg({ kind: "err", text: `${skipped.join(", ")}: the test date was not found in the document, so enter this result by hand.` });
       else if (used.length) setMsg({ kind: "ok", text: "Added to the form. Check the values on the next step." });
     } catch (e) {

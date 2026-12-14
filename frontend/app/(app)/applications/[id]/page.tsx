@@ -54,6 +54,9 @@ function Page_() {
   const [facts, setFacts] = useState<Facts | null>(null);
   const [evals, setEvals] = useState<EvaluationRow[]>([]);
   const [decs, setDecs] = useState<DecisionRow[]>([]);
+  // What changed since the latest evaluation, so old results are not taken for current ones. null: never evaluated.
+  const [changed, setChanged] = useState<{ facts: boolean; settings: boolean } | null>(null);
+  const [programVersion, setProgramVersion] = useState(0);
   const [programName, setProgramName] = useState("");
   const [statementMinWords, setStatementMinWords] = useState(0);
   // The final years the program's second average route covers; null when it has no such route.
@@ -86,7 +89,7 @@ function Page_() {
 
   const load = useCallback(async () => {
     try {
-      const d = await api<{ application: ApplicationRow; program: { id: string; name: string; documents: Record<DocType, Requirement>; statementMinWords: number; lastYears: number | null } | null; evaluations: EvaluationRow[]; decisions: DecisionRow[] }>(`/applications/${id}`);
+      const d = await api<{ application: ApplicationRow; program: { id: string; name: string; version: number; documents: Record<DocType, Requirement>; statementMinWords: number; lastYears: number | null } | null; evaluations: EvaluationRow[]; decisions: DecisionRow[]; changedSince: { facts: boolean; settings: boolean } | null }>(`/applications/${id}`);
       setApp(d.application);
       const split = splitIntake(d.application.intake);
       setIntakeTerm(split.term);
@@ -94,6 +97,8 @@ function Page_() {
       setFacts(d.application.facts);
       setEvals(d.evaluations);
       setDecs(d.decisions);
+      setChanged(d.changedSince);
+      setProgramVersion(d.program?.version ?? 0);
       setProgramName(d.program?.name ?? "");
       setStatementMinWords(d.program?.statementMinWords ?? 0);
       setLastYears(d.program?.lastYears ?? null);
@@ -114,6 +119,18 @@ function Page_() {
   useEffect(() => {
     load();
   }, [load]);
+  // Rechecks the evaluations and whether they are current, leaving the facts in the form as they are.
+  const refreshStatus = useCallback(async () => {
+    try {
+      const d = await api<{ evaluations: EvaluationRow[]; decisions: DecisionRow[]; changedSince: { facts: boolean; settings: boolean } | null; program: { version: number } | null }>(`/applications/${id}`);
+      setEvals(d.evaluations);
+      setDecs(d.decisions);
+      setChanged(d.changedSince);
+      setProgramVersion(d.program?.version ?? 0);
+    } catch {
+      // The next full load shows any error.
+    }
+  }, [api, id]);
 
   if (!app || !facts) return msg ? <div className="msg err">{msg.text}</div> : <div className="empty">Loading...</div>;
 
@@ -194,10 +211,21 @@ function Page_() {
   const setCourse = (i: number, patch: Partial<Course>) => set({ transcript: { ...tr, courses: tr.courses.map((c, j) => (j === i ? { ...c, ...patch } : c)) } });
 
   const sum = latest ? counts(latest.result.summary) : null;
+  const outOfDate = !!latest && !!changed && (changed.facts || changed.settings);
+  const why = [
+    changed?.facts ? "the latest documents or facts" : "",
+    changed?.settings && latest ? `the program's current settings (these results used version ${latest.programVersion}, it is now version ${programVersion})` : "",
+  ].filter(Boolean).join(" and ");
+  const staleNote = outOfDate && (
+    <div className="msg info" style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
+      <span>These results were run before {why}. Evaluate again to see current results.</span>
+      <button className="btn small" disabled={busy} onClick={evaluate}>Evaluate again</button>
+    </div>
+  );
   const sumTotal = sum ? sum.met + sum.concern + sum.missing + sum.unclear : 0;
   const steps = [
     { name: "Documents", sub: docCount === null ? "" : `${docCount} file${docCount === 1 ? "" : "s"}`, done: (docCount ?? 0) > 0 },
-    { name: "Applicant facts", sub: latest ? "Evaluated" : "Check what was read", done: !!latest },
+    { name: "Applicant facts", sub: latest ? (outOfDate ? "Changed since evaluated" : "Evaluated") : "Check what was read", done: !!latest && !outOfDate },
     { name: "Results", sub: sum ? (sum.concern + sum.missing + sum.unclear === 0 ? `All ${sumTotal} met` : `${sum.met} of ${sumTotal} met`) : "Not run yet", done: decs.length > 0 },
     { name: "Decision", sub: decs[0] ? OUTCOME_LABELS[decs[0].outcome] : "Not decided yet", done: decs.length > 0 },
   ];
@@ -222,7 +250,7 @@ function Page_() {
 
       {step === 0 && (
         <>
-          <Documents applicationId={id} facts={facts} setFacts={setFacts} onChanged={load} onCount={setDocCount} hidden={notAsked} />
+          <Documents applicationId={id} facts={facts} setFacts={setFacts} onChanged={load} onUpdated={refreshStatus} onCount={setDocCount} hidden={notAsked} />
         </>
       )}
       {step === 1 && (
@@ -370,6 +398,7 @@ function Page_() {
       )}
       {step === 2 && (
         <>
+          {staleNote}
           <div className="panel">
             <header><h2>What the tool found</h2>{latest && <span className="hint">{new Date(latest.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}, settings v{latest.programVersion}</span>}</header>
             <div className="body">
@@ -446,6 +475,7 @@ function Page_() {
       )}
       {step === 3 && (
         <>
+          {staleNote}
           <div className="panel">
             <header><h2>Reviewer decision</h2></header>
             <div className="body">
