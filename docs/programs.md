@@ -4,7 +4,7 @@ The graduate programs of the School of Computer Science at the University of Win
 
 **The reference is the Graduate Calendar, Winter 2027 (W6).** It is the newest source and has every program in one file (team decision, 13 Dec 2026). Where the calendar states a rule, the calendar wins. Where it is silent, the rule comes from the source the calendar points to (the Senate's English policy) or from the program's own Graduate Studies page and the admission page for all graduate programs.
 
-The settings are kept in code with their sources: the Master of Applied Computing in `DEFAULT_CONFIG` ([program-config.ts](../backend/src/config/program-config.ts)), the MSc and the PhD in [cs-programs.test.ts](../backend/src/rules/cs-programs.test.ts), whose tests show the settings give the expected results. To add one of these programs on the site, enter the values from this page.
+The settings are kept in code with their sources, in [uwindsor-programs.ts](../backend/src/config/uwindsor-programs.ts) (MAC is `DEFAULT_CONFIG` in [program-config.ts](../backend/src/config/program-config.ts)). The tests in [cs-programs.test.ts](../backend/src/rules/cs-programs.test.ts) show they give the expected results. To put them on the site, run `npm run programs:apply` in `backend` (see [Programs from code](../README.md#programs-from-code) in the README): it shows the changes first, then saves them the way the Programs page does.
 
 - [Sources](#sources)
 - [Summary](#summary)
@@ -77,7 +77,7 @@ Program name on the site: "Master of Applied Computing (MAC)".
 | References from "two to three individuals, depending on your program" | W2 | Reference letters: required; minimum 2 (no MAC source gives a number) | Yes |
 | "transcripts of all undergraduate and graduate work" | W6 | Transcript: required | Yes |
 
-Also set: degree certificate required (the degree check reads it). Off: **required subjects** (W6 only says applicants are "strongly encouraged to have a demonstrated background" in some areas), French tests.
+Also set: degree certificate required (the degree check reads it). Off: identity document (no source asks for one), **required subjects** (W6 only says applicants are "strongly encouraged to have a demonstrated background" in some areas), French tests.
 
 ## Master of Science in Computer Science (MSc)
 

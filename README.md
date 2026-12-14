@@ -100,6 +100,17 @@ Run these in `backend`:
 | `npm run test:scope` | that one university cannot see another's records. It runs against the database in `DATABASE_URL`, adds rows for two test organizations and deletes them afterwards |
 | `npm run typecheck` | TypeScript types |
 
+## Programs from code
+
+The University of Windsor programs are defined, with a source for each value, in `backend/src/config/uwindsor-programs.ts` (see [Programs](docs/programs.md)). To put them on the site, run these in `backend`:
+
+```
+npm run programs:apply -- --org <organization id> --actor <admin user id>           # dry run: lists what would change
+npm run programs:apply -- --org <organization id> --actor <admin user id> --write   # saves it
+```
+
+Each program is saved the way the Programs page saves it: the settings are checked, the version goes up, the admin is recorded as the one who changed it, and an audit entry keeps the old settings. A program is found by its name, or by a name it had before. Programs the file does not define are left alone. An update stops if someone saved that program after the dry run. The organization id is the university's Clerk organization (`org_...`) and the user id is an admin's Clerk user (`user_...`). It writes to the database in `DATABASE_URL`, so read the dry run first.
+
 ## Limits
 
 - Only transcripts, English test reports and degree certificates are read. Other documents are stored and counted, not read. Staff type in the statement word count and the average over the final years.
