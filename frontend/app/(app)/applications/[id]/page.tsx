@@ -479,7 +479,7 @@ function Page_() {
           <div className="panel">
             <header><h2>Reviewer decision</h2></header>
             <div className="body">
-              <p className="hint" style={{ marginTop: 0 }}>The tool does not decide. Choose the outcome and add a reason if you like.</p>
+              <p className="hint" style={{ marginTop: 0 }}>UAdmit does not admit or reject anyone. The Registrar makes the final decision in the university&apos;s admission portal. Choose your outcome and add a reason if you like.</p>
               <div className="seg">
                 {OUTCOMES.map((o) => <button key={o} className={outcome === o ? "on" : ""} onClick={() => setOutcome(o)}>{OUTCOME_LABELS[o]}</button>)}
               </div>
