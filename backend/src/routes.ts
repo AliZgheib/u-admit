@@ -15,6 +15,7 @@ import type { Facts } from "./rules/types.js";
 import { emptyFacts, factsSchema } from "./rules/facts-schema.js";
 import { intakeError } from "./rules/intake.js";
 import { changedSince } from "./rules/stale.js";
+import { flaggedTopics } from "./rules/flag-topics.js";
 
 const wrap =
   (fn: (req: Request, res: Response) => Promise<void>): RequestHandler =>
@@ -499,15 +500,14 @@ router.get("/analytics", wrap(async (_req, res) => {
   const latestDecision = new Map<string, (typeof decs)[number]>();
   for (const d of [...decs].sort((a, b) => +a.decidedAt - +b.decidedAt)) latestDecision.set(d.applicationId, d);
 
-  // Which requirements are most often flagged, across each application's latest evaluation.
+  // Which topics are most often flagged (a document check and a value check on one subject count once), across each application's latest evaluation.
   const latestEval = new Map<string, (typeof evals)[number]>();
   for (const e of [...evals].sort((a, b) => +a.createdAt - +b.createdAt)) latestEval.set(e.applicationId, e);
   const flagged: Record<string, { label: string; concern: number; missing: number; unclear: number }> = {};
   for (const e of latestEval.values()) {
-    for (const r of e.result.results) {
-      if (!r.required || r.status === "met") continue;
-      flagged[r.id] ??= { label: r.label, concern: 0, missing: 0, unclear: 0 };
-      flagged[r.id][r.status === "concern" ? "concern" : r.status === "unclear" ? "unclear" : "missing"]++;
+    for (const t of flaggedTopics(e.result.results)) {
+      flagged[t.key] ??= { label: t.label, concern: 0, missing: 0, unclear: 0 };
+      flagged[t.key][t.status]++;
     }
   }
 
@@ -520,7 +520,10 @@ router.get("/analytics", wrap(async (_req, res) => {
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   const termOrder = ["Winter", "Summer", "Fall"];
   const byIntake = Object.entries(count(apps, (a) => a.intake))
-    .map(([intake, n]) => ({ intake, count: n }))
+    .map(([intake, n]) => {
+      const here = apps.filter((a) => a.intake === intake);
+      return { intake, count: n, draft: here.filter((a) => a.status === "draft").length, inReview: here.filter((a) => a.status === "in_review").length, decided: here.filter((a) => a.status === "decided").length };
+    })
     .sort((a, b) => {
       const [ta, ya] = a.intake.split(" ");
       const [tb, yb] = b.intake.split(" ");

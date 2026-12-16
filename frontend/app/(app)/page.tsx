@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useApi } from "@/lib/api";
 import { OUTCOME_LABELS, type Analytics, type Outcome } from "@/lib/types";
 
@@ -10,13 +10,12 @@ const pct = (n: number, total: number) => (total ? Math.round((n / total) * 100)
 // Each outcome keeps its own colour (fixed order, no meaning of good or bad).
 const OUTCOME_COLOR: Record<Outcome, string> = { admit: "var(--ov-d1)", admit_conditionally: "var(--ov-d2)", request_documents: "var(--ov-d3)", do_not_admit: "var(--ov-d4)" };
 
-function Card({ label, value, note, color, share, href }: { label: string; value: number; note: string; color: string; share?: number; href?: string }) {
+function Card({ label, value, note, color, href }: { label: string; value: number; note: ReactNode; color: string; href?: string }) {
   const body = (
     <>
       <div className="l">{label}</div>
       <div className="n">{value}</div>
       <div className="s">{note}</div>
-      {share !== undefined && <div className="ov-meter"><i style={{ width: `${share}%`, background: color }} /></div>}
     </>
   );
   const style = { "--c": color } as React.CSSProperties;
@@ -84,6 +83,20 @@ function View() {
   const [a, setA] = useState<Analytics | null>(null);
   const [error, setError] = useState("");
   const [mode, setMode] = useState<"donut" | "bars">("donut");
+  // The first screen ends exactly at the bottom of the window: it is as tall as the space from where it starts to the window's edge, less 24px of breathing room.
+  const firstRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const fit = () => {
+      const el = firstRef.current;
+      if (!el) return;
+      el.style.minHeight = "0px";
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      el.style.minHeight = `${Math.max(0, window.innerHeight - top - 16)}px`; // 16px: the gap under the section, which counts as part of the screen
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [a]);
   useEffect(() => {
     api<Analytics>("/analytics").then(setA).catch((e) => setError(e.message));
   }, [api]);
@@ -97,23 +110,15 @@ function View() {
   const admitted = (a.decisions.byOutcome.admit ?? 0) + (a.decisions.byOutcome.admit_conditionally ?? 0);
   const rate = a.reviewerAgreement.rate;
   const outcomes = (Object.keys(OUTCOME_LABELS) as Outcome[]).map((o) => ({ key: o, name: OUTCOME_LABELS[o], value: a.decisions.byOutcome[o] ?? 0, color: OUTCOME_COLOR[o] }));
-  const stages = [
-    { name: "Draft", value: draft, color: "var(--ov-p1)", ink: "#0f2a52" },
-    { name: "In review", value: inReview, color: "var(--ov-p2)", ink: "#fff" },
-    { name: "Decided", value: decided, color: "var(--ov-p3)", ink: "#fff" },
-  ];
-  // The same requirement can appear under more than one id (older saved evaluations), so rows with one label are added together.
-  const flagged = new Map<string, { review: number; missing: number }>();
-  for (const f of a.mostFlagged) {
-    const cur = flagged.get(f.label) ?? { review: 0, missing: 0 };
-    flagged.set(f.label, { review: cur.review + f.concern + (f.unclear ?? 0), missing: cur.missing + f.missing });
-  }
-  const flaggedRows = [...flagged.entries()].sort((x, y) => y[1].review + y[1].missing - (x[1].review + x[1].missing)).slice(0, 8);
-  // Many programs: the biggest eight, and the rest added together.
+  // The server already counts each topic once per application (a document check and a value check on one subject are one topic).
+  const flaggedRows = a.mostFlagged
+    .map((f) => ({ name: f.label, review: f.concern + (f.unclear ?? 0), missing: f.missing }))
+    .sort((x, y) => y.review + y.missing - (x.review + x.missing))
+    .slice(0, 8);
+  // The ten programs with the most applications (the server sorts them, highest first). The list grows with the university, so it is never shown in full.
   const programsAll = a.byProgram ?? [];
-  const byProgram = programsAll.length > 8
-    ? [...programsAll.slice(0, 8), { name: `Other (${programsAll.length - 8} programs)`, count: programsAll.slice(8).reduce((n, p) => n + p.count, 0) }]
-    : programsAll;
+  const TOP_PROGRAMS = 10;
+  const byProgram = programsAll.slice(0, TOP_PROGRAMS);
   const byMonth = a.byMonth ?? [];
   const monthMax = Math.max(1, ...byMonth.map((m) => Math.max(m.created, m.decided)));
   const byIntake = a.byIntake ?? [];
@@ -121,38 +126,44 @@ function View() {
 
   return (
     <>
-      <h1>Overview</h1>
-      <p className="sub">Where applications stand, and how reviewers' decisions compare with the tool's feedback.</p>
+      <div className="ov-first" ref={firstRef}>
+        <h1>Overview</h1>
+        <p className="sub">Where applications stand, and how reviewers' decisions compare with the tool's feedback.</p>
 
-      <div className="ov ov-g4">
-        <Card label="Applications" value={total} note="all programs" color="var(--navy)" />
-        <Card label="Draft" value={draft} note={`${pct(draft, total)}% of applications`} color="var(--ov-p1)" share={pct(draft, total)} />
-        <Card label="In review" value={inReview} note={`${pct(inReview, total)}% of applications`} color="var(--ov-p2)" share={pct(inReview, total)} />
-        <Card label="Decided" value={decided} note={`${pct(decided, total)}% of applications`} color="var(--ov-p3)" share={pct(decided, total)} />
-      </div>
+        <div className="ov ov-g4">
+          <Card label="Applications" value={total} note="all programs" color="var(--navy)" />
+          <Card label="Draft" value={draft} note={<><b>{pct(draft, total)}%</b> · {draft} of {total}</>} color="var(--ov-p1)" />
+          <Card label="In review" value={inReview} note={<><b>{pct(inReview, total)}%</b> · {inReview} of {total}</>} color="var(--ov-p2)" />
+          <Card label="Decided" value={decided} note={<><b>{pct(decided, total)}%</b> · {decided} of {total}</>} color="var(--ov-p3)" />
+        </div>
 
-      <div className="ov ov-g21">
-        <Panel title="Where applications stand" aside={<span className="hint">{total} applications</span>}>
-          {total === 0 ? <p className="hint">No applications yet.</p> : (
-            <>
-              <div className="ov-seg" role="img" aria-label={stages.map((s) => `${s.name} ${s.value}`).join(", ")}>
-                {stages.filter((s) => s.value > 0).map((s) => <div key={s.name} title={`${s.name}: ${s.value} (${pct(s.value, total)}%)`} style={{ flex: s.value, background: s.color, color: s.ink }}>{s.value}</div>)}
-              </div>
-              <div className="ov-legend">{stages.map((s) => <span key={s.name}><i style={{ background: s.color }} /><b>{s.name}</b> {s.value}</span>)}</div>
-              <p className="hint" style={{ margin: "14px 0 0" }}>A draft is waiting for documents, an application in review is ready for a reviewer, and a decided one has a recorded outcome.</p>
-            </>
-          )}
-        </Panel>
-        <Panel title="Reviewer agreement with the tool">
-          {rate === null ? <p className="hint">No Yes/No answers recorded yet.</p> : (
-            <>
-              <div className="ov-big">{Math.round(rate * 100)}%</div>
-              <div className="hint" style={{ margin: "4px 0 12px" }}>{a.reviewerAgreement.agreed} of {a.reviewerAgreement.answers} answers agreed</div>
-              <div className="ov-meter big" title={`${a.reviewerAgreement.agreed} agreed, ${a.reviewerAgreement.answers - a.reviewerAgreement.agreed} did not`}><i style={{ width: `${rate * 100}%`, background: "var(--ov-count)" }} /></div>
-              <p className="hint" style={{ margin: "12px 0 0" }}>Based on the reviewer&apos;s Yes/No on each result. A small number of answers does not support a general claim.</p>
-            </>
-          )}
-        </Panel>
+        <div className="ov ov-g1 ov-fill">
+          <Panel title="Applications by intake">
+            {byIntake.length === 0 ? <p className="hint">No applications yet.</p> : (
+              <>
+                <div className="ov-cols">
+                  {byIntake.map((i) => {
+                    const parts = [
+                      { name: "Decided", value: i.decided ?? 0, color: "var(--ov-p3)" },
+                      { name: "In review", value: i.inReview ?? 0, color: "var(--ov-p2)" },
+                      { name: "Draft", value: i.draft ?? 0, color: "var(--ov-p1)" },
+                    ];
+                    return (
+                      <div className="col" key={i.intake}>
+                        <b>{i.count}</b>
+                        <div className="stack" style={{ height: `calc((100% - 66px) * ${i.count / intakeMax})` }}>
+                          {parts.filter((p) => p.value > 0).map((p) => <i key={p.name} style={{ flex: p.value, background: p.color }} title={`${i.intake}, ${p.name}: ${p.value}`} />)}
+                        </div>
+                        <span className="it"><em>{i.intake.split(" ")[0]}</em>{i.intake.split(" ")[1]}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="ov-legend"><span><i style={{ background: "var(--ov-p1)" }} />Draft</span><span><i style={{ background: "var(--ov-p2)" }} />In review</span><span><i style={{ background: "var(--ov-p3)" }} />Decided</span></div>
+              </>
+            )}
+          </Panel>
+        </div>
       </div>
 
       <div className="ov ov-g2">
@@ -174,8 +185,15 @@ function View() {
           )}
           {decided > 0 && <p className="hint" style={{ margin: "14px 0 0" }}>{admitted} of {decided} decisions were Admit or Admit with conditions ({pct(admitted, decided)}%).</p>}
         </Panel>
-        <Panel title="Applications by program">
-          {byProgram.length === 0 ? <p className="hint">No applications yet.</p> : <BarRows rows={byProgram.map((p) => ({ name: p.name, parts: [{ value: p.count, color: "var(--ov-count)", label: "applications" }] }))} />}
+        <Panel title="Reviewer agreement with the tool">
+          {rate === null ? <p className="hint">No Yes/No answers recorded yet.</p> : (
+            <>
+              <div className="ov-big">{Math.round(rate * 100)}%</div>
+              <div className="hint" style={{ margin: "4px 0 12px" }}>{a.reviewerAgreement.agreed} of {a.reviewerAgreement.answers} answers agreed</div>
+              <div className="ov-meter big" title={`${a.reviewerAgreement.agreed} agreed, ${a.reviewerAgreement.answers - a.reviewerAgreement.agreed} did not`}><i style={{ width: `${rate * 100}%`, background: "var(--ov-count)" }} /></div>
+              <p className="hint" style={{ margin: "12px 0 0" }}>Based on the reviewer&apos;s Yes/No on each result. A small number of answers does not support a general claim.</p>
+            </>
+          )}
         </Panel>
       </div>
 
@@ -200,26 +218,17 @@ function View() {
         </Panel>
       </div>
 
-      <div className="ov ov-g21">
-        <Panel title="Most often flagged requirements" aside={<span className="hint">latest evaluation of each application</span>}>
+      <div className="ov ov-g2">
+        <Panel title={programsAll.length > TOP_PROGRAMS ? `Top ${TOP_PROGRAMS} programs` : "Programs"} aside={<span className="hint">by number of applications</span>}>
+          {byProgram.length === 0 ? <p className="hint">No applications yet.</p> : <BarRows rows={byProgram.map((p) => ({ name: p.name, parts: [{ value: p.count, color: "var(--ov-count)", label: "applications" }] }))} />}
+        </Panel>
+        <Panel title="Most often flagged" aside={<span className="hint">latest evaluation of each application</span>}>
           {flaggedRows.length === 0 ? <p className="hint">Nothing flagged yet.</p> : (
             <>
-              <BarRows rows={flaggedRows.map(([name, v]) => ({ name, parts: [{ value: v.review, color: "var(--ov-needs)", label: "need review" }, { value: v.missing, color: "var(--ov-missing)", label: "not found" }] }))} />
+              <BarRows rows={flaggedRows.map((r) => ({ name: r.name, parts: [{ value: r.review, color: "var(--ov-needs)", label: "need review" }, { value: r.missing, color: "var(--ov-missing)", label: "not found" }] }))} />
               <div className="ov-legend"><span><i style={{ background: "var(--ov-needs)" }} />Needs review</span><span><i style={{ background: "var(--ov-missing)" }} />Not found</span></div>
+              <p className="hint" style={{ margin: "12px 0 0" }}>Each subject is counted once per application. A missing file and a missing value on the same subject, such as the English test, count as one.</p>
             </>
-          )}
-        </Panel>
-        <Panel title="Applications by intake">
-          {byIntake.length === 0 ? <p className="hint">No applications yet.</p> : (
-            <div className="ov-cols">
-              {byIntake.map((i) => (
-                <div className="col" key={i.intake}>
-                  <b>{i.count}</b>
-                  <div className="b" style={{ height: `${(i.count / intakeMax) * 100}px` }} title={`${i.intake}: ${i.count}`} />
-                  <span className="it"><em>{i.intake.split(" ")[0]}</em>{i.intake.split(" ")[1]}</span>
-                </div>
-              ))}
-            </div>
           )}
         </Panel>
       </div>

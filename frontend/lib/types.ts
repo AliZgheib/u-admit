@@ -191,7 +191,7 @@ export interface Analytics {
   applications: { total: number; byStatus: Record<string, number> };
   // Optional so the page still works while an older server is answering.
   byProgram?: { name: string; count: number }[];
-  byIntake?: { intake: string; count: number }[];
+  byIntake?: { intake: string; count: number; draft?: number; inReview?: number; decided?: number }[];
   byMonth?: { month: string; created: number; decided: number }[];
   decisions: { total: number; byOutcome: Record<string, number> };
   mostFlagged: { id: string; label: string; concern: number; missing: number; unclear?: number }[];

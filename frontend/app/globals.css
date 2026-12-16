@@ -432,11 +432,10 @@ a.ov-kpi:hover { border-color: #9db8e0; box-shadow: 0 2px 8px rgba(15, 28, 48, 0
 .ov-kpi .l { font-size: 13px; color: var(--muted); font-weight: 600; }
 .ov-kpi .n { font-family: var(--font-serif), Georgia, serif; font-size: 38px; font-weight: 600; line-height: 1.1; color: var(--navy); margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
 .ov-kpi .s { font-size: 12.5px; color: var(--muted); }
+.ov-kpi .s b { color: var(--ink); font-weight: 650; }
 .ov-meter { height: 8px; border-radius: 4px; background: var(--line-soft); margin-top: 10px; overflow: hidden; }
 .ov-meter.big { height: 12px; margin-top: 0; }
 .ov-meter i { display: block; height: 100%; border-radius: 4px; }
-.ov-seg { display: flex; height: 34px; gap: 2px; border-radius: 6px; overflow: hidden; }
-.ov-seg > div { display: flex; align-items: center; justify-content: center; font-weight: 650; font-size: 14px; min-width: 0; }
 .ov-legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 12px; font-size: 13.5px; }
 .ov-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
 .ov-rows { display: flex; flex-direction: column; gap: 11px; }
@@ -462,9 +461,11 @@ a.ov-kpi:hover { border-color: #9db8e0; box-shadow: 0 2px 8px rgba(15, 28, 48, 0
 .ov-tog { display: inline-flex; border: 1px solid #b6c0ce; border-radius: 6px; overflow: hidden; }
 .ov-tog button { border: 0; background: #fff; padding: 3px 11px; font: inherit; font-size: 13px; color: var(--navy); cursor: pointer; }
 .ov-tog button.on { background: var(--navy); color: #fff; }
-.ov-cols { display: flex; gap: 8px; align-items: flex-end; height: 160px; padding-top: 8px; }
-.ov-cols .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; font-size: 13px; min-width: 0; }
-.ov-cols .col .b { width: 100%; max-width: 48px; background: var(--ov-count); border-radius: 4px 4px 0 0; }
+.ov-cols { display: flex; gap: 14px; align-items: stretch; height: 230px; padding-top: 8px; }
+.ov-cols .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; font-size: 13px; min-width: 0; }
+.ov-cols .col .stack { width: 100%; max-width: 84px; min-height: 0; display: flex; flex-direction: column; gap: 2px; flex: none; }
+.ov-cols .col .stack i { display: block; min-height: 3px; }
+.ov-cols .col .stack i:first-child { border-radius: 4px 4px 0 0; }
 .ov-cols .col b { font-variant-numeric: tabular-nums; }
 .ov-cols .col span { color: var(--muted); font-size: 12px; line-height: 1.25; text-align: center; }
 .ov-cols .col span em { display: block; font-style: normal; color: var(--ink, inherit); }
@@ -480,3 +481,9 @@ a.ov-kpi:hover { border-color: #9db8e0; box-shadow: 0 2px 8px rgba(15, 28, 48, 0
 .ov-months .pair .a i { background: var(--ov-count); }
 .ov-months .pair .b i { background: var(--ov-p3); }
 .ov-months span { white-space: nowrap; }
+/* The first screen (heading, cards and the intake chart) is exactly one window tall, with its bottom gap included. The page measures where it starts and sets its height (see page.tsx). */
+.ov-first { display: flex; flex-direction: column; margin-bottom: 16px; } /* this gap is part of the screen: the chart ends 16px above the window's edge and the next row starts at it */
+.ov-first > .ov-fill { flex: 1; margin-bottom: 0; grid-template-rows: 1fr; }
+.ov-fill > .panel { display: flex; flex-direction: column; }
+.ov-fill > .panel > .body { flex: 1; display: flex; flex-direction: column; }
+.ov-fill .ov-cols { flex: 1; height: auto; min-height: 150px; }
