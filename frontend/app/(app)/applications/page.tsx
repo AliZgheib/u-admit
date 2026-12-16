@@ -1,17 +1,46 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import ColumnHead from "@/components/ColumnHead";
 import { useConfirm } from "@/components/Confirm";
+import ExportMenu from "@/components/ExportMenu";
+import FilterPanel from "@/components/FilterPanel";
 import IntakeFields from "@/components/IntakeFields";
+import Popover from "@/components/Popover";
 import RowMenu from "@/components/RowMenu";
 import { useMe } from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
-import { defaultIntake, joinIntake } from "@/lib/intake";
+import { type Column, exportRows, filterChips, localDay, useGrid } from "@/lib/grid";
+import { defaultIntake, joinIntake, TERMS } from "@/lib/intake";
 import { counts, needsReview, summaryText, type ApplicationListItem, type ApplicationRow, type ProgramRow, type Summary } from "@/lib/types";
 
 const pct = (n: number, s: Summary) => (n / Math.max(1, Object.values(counts(s)).reduce((a, b) => a + b, 0))) * 100;
 const STATUS_LABEL = { draft: "Draft", in_review: "In review", decided: "Decided" } as const;
+
+// How an evaluation reads at a glance, for filtering the Last evaluation column.
+const EVALUATION = ["Not evaluated", "All checks met", "Needs review", "Items not found"] as const;
+const evaluationOf = (a: ApplicationListItem): (typeof EVALUATION)[number] =>
+  !a.summary ? "Not evaluated" : needsReview(a.summary) > 0 ? "Needs review" : (a.summary.missing ?? 0) > 0 ? "Items not found" : "All checks met";
+// An intake sorts by year, then by term within the year.
+const intakeOrder = (a: ApplicationListItem) => {
+  const m = /^(\w+) (\d{4})$/.exec(a.intake ?? "");
+  return m ? Number(m[2]) * 10 + TERMS.indexOf(m[1] as (typeof TERMS)[number]) : 0;
+};
+
+const COLUMNS: Column<ApplicationListItem>[] = [
+  { key: "applicant", label: "Applicant", kind: "text", value: (a) => a.applicantName, fixed: true },
+  { key: "program", label: "Program", kind: "choice", value: (a) => a.programName },
+  { key: "intake", label: "Intake", kind: "choice", value: (a) => a.intake ?? "", sortBy: intakeOrder },
+  { key: "status", label: "Status", kind: "choice", value: (a) => STATUS_LABEL[a.status], sortBy: (a) => Object.keys(STATUS_LABEL).indexOf(a.status), choices: Object.values(STATUS_LABEL) },
+  {
+    key: "evaluation", label: "Last evaluation", kind: "choice", value: evaluationOf, choices: [...EVALUATION],
+    text: (a) => (a.summary ? summaryText(a.summary) : "Not evaluated"),
+    // Fewest problems first; an application that was never evaluated comes before any that was.
+    sortBy: (a) => (a.summary ? 1 + needsReview(a.summary) * 1000 + (a.summary.missing ?? 0) : 0),
+  },
+  { key: "updated", label: "Updated", kind: "date", value: (a) => localDay(a.updatedAt), sortBy: (a) => Date.parse(a.updatedAt) },
+];
 
 function Dashboard() {
   const api = useApi();
@@ -19,13 +48,17 @@ function Dashboard() {
   const [confirm, confirmDialog] = useConfirm();
   const isAdmin = useMe()?.role === "admin";
   const [apps, setApps] = useState<ApplicationListItem[] | null>(null);
-  const [filter, setFilter] = useState<"all" | keyof typeof STATUS_LABEL>("all");
+  const grid = useGrid(apps ?? [], COLUMNS);
+  const { setFilter } = grid;
   const [programs, setPrograms] = useState<ProgramRow[]>([]);
   const [programId, setProgramId] = useState("");
   const [name, setName] = useState("");
   const [term, setTerm] = useState(() => defaultIntake().term);
   const [year, setYear] = useState(() => defaultIntake().year);
   const [error, setError] = useState("");
+  // Open panels: the filter being edited and the Columns list. Each remembers where to appear.
+  const [panel, setPanel] = useState<{ key: string; rect: DOMRect } | null>(null);
+  const [colsMenu, setColsMenu] = useState<DOMRect | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -42,8 +75,8 @@ function Dashboard() {
   }, [load]);
   useEffect(() => {
     const s = new URLSearchParams(window.location.search).get("status");
-    if (s === "draft" || s === "in_review" || s === "decided") setFilter(s);
-  }, []);
+    if (s === "draft" || s === "in_review" || s === "decided") setFilter("status", { picks: [STATUS_LABEL[s]] });
+  }, [setFilter]);
 
   async function remove(a: ApplicationListItem) {
     const ok = await confirm({
@@ -82,8 +115,45 @@ function Dashboard() {
     }
   }
 
-  const countOf = (s: keyof typeof STATUS_LABEL) => (apps ?? []).filter((a) => a.status === s).length;
-  const shown = (apps ?? []).filter((a) => filter === "all" || a.status === filter);
+  // What each column shows in a row.
+  const cellOf = (key: string, a: ApplicationListItem): ReactNode => {
+    switch (key) {
+      case "applicant":
+        return <button className="name-btn" onClick={(e) => { e.stopPropagation(); router.push(`/applications/${a.id}`); }}>{a.applicantName}</button>;
+      case "program":
+        return a.programName;
+      case "intake":
+        return a.intake ?? "";
+      case "status":
+        return <span className={`pill ${a.status}`}>{STATUS_LABEL[a.status]}</span>;
+      case "evaluation":
+        return a.summary ? (
+          <>
+            <div className="tally" role="img" aria-label={summaryText(a.summary)}>
+              <i className="m" style={{ width: `${pct(a.summary.met ?? 0, a.summary)}%` }} />
+              <i className="c" style={{ width: `${pct(needsReview(a.summary), a.summary)}%` }} />
+              <i className="x" style={{ width: `${pct(a.summary.missing ?? 0, a.summary)}%` }} />
+            </div>
+            <div className="tally-text">{summaryText(a.summary)}</div>
+          </>
+        ) : (
+          <span className="hint">not evaluated</span>
+        );
+      case "updated":
+        return new Date(a.updatedAt).toLocaleDateString();
+      default:
+        return null;
+    }
+  };
+  const shown = grid.shown;
+  const chips = filterChips(COLUMNS, grid.filters);
+  const sortNote = grid.sort ? `Sorted by ${COLUMNS.find((c) => c.key === grid.sort!.key)?.label}, ${grid.sort.dir === "asc" ? "ascending" : "descending"}` : "";
+  // What an export holds: the rows as shown, and a note of the filters and sorting that were on.
+  const buildExport = () => ({
+    title: "UAdmit: applications",
+    rows: exportRows(grid.visible, shown),
+    notes: [chips.length ? `Filters: ${chips.map((c) => c.text).join("; ")}` : "No filters.", ...(sortNote ? [sortNote] : [])],
+  });
   return (
     <>
       {confirmDialog}
@@ -108,59 +178,100 @@ function Dashboard() {
       <div className="panel">
         <header>
           <h2>Applications</h2>
-          <div className="filters" role="group" aria-label="Filter by status">
-            {([["all", "All", apps?.length ?? 0], ["draft", "Draft", countOf("draft")], ["in_review", "In review", countOf("in_review")], ["decided", "Decided", countOf("decided")]] as const).map(([key, label, n]) => (
-              <button key={key} className={filter === key ? "on" : ""} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label} <span>{n}</span></button>
-            ))}
-          </div>
+          {apps !== null && apps.length > 0 && (
+            <div className="head-actions">
+              <button className={`btn${grid.hidden.length ? " on" : ""}`} aria-haspopup="menu" onClick={(e) => setColsMenu(e.currentTarget.getBoundingClientRect())}>Columns{grid.hidden.length ? ` (${grid.hidden.length} hidden)` : ""}</button>
+              <ExportMenu build={buildExport} filename="uadmit-applications" disabled={shown.length === 0} />
+            </div>
+          )}
         </header>
         {apps === null ? (
           <div className="empty">Loading...</div>
         ) : apps.length === 0 ? (
           <div className="empty">No applications yet. Create the first one above.</div>
-        ) : shown.length === 0 ? (
-          <div className="empty">No applications with this status.</div>
         ) : (
-          <table>
-            <thead><tr><th>Applicant</th><th>Program</th><th>Intake</th><th>Status</th><th>Last evaluation</th><th>Updated</th>{isAdmin && <th />}</tr></thead>
-            <tbody>
-              {shown.map((a) => (
-                <tr key={a.id} className="clickable" onClick={() => router.push(`/applications/${a.id}`)}>
-                  <td><button className="name-btn" onClick={(e) => { e.stopPropagation(); router.push(`/applications/${a.id}`); }}>{a.applicantName}</button></td>
-                  <td>{a.programName}</td>
-                  <td>{a.intake ?? ""}</td>
-                  <td><span className={`pill ${a.status}`}>{STATUS_LABEL[a.status]}</span></td>
-                  <td>
-                    {a.summary ? (
-                      <>
-                        <div className="tally" role="img" aria-label={summaryText(a.summary)}>
-                          <i className="m" style={{ width: `${pct(a.summary.met ?? 0, a.summary)}%` }} />
-                          <i className="c" style={{ width: `${pct(needsReview(a.summary), a.summary)}%` }} />
-                          <i className="x" style={{ width: `${pct(a.summary.missing ?? 0, a.summary)}%` }} />
-                        </div>
-                        <div className="tally-text">{summaryText(a.summary)}</div>
-                      </>
-                    ) : (
-                      <span className="hint">not evaluated</span>
-                    )}
-                  </td>
-                  <td>{new Date(a.updatedAt).toLocaleDateString()}</td>
-                  {isAdmin && (
-                    <td style={{ textAlign: "right" }} onClick={(e) => e.stopPropagation()}>
-                      <RowMenu
-                        label={`Actions for ${a.applicantName}`}
-                        items={[
-                          { label: "Delete", danger: true, onSelect: () => remove(a) },
-                        ]}
-                      />
-                    </td>
-                  )}
-                </tr>
+          <>
+            {chips.length > 0 && <div className="grid-tools">
+              {chips.map((c) => (
+                <span key={c.key} className="chip">
+                  <button className="chip-text" aria-label={`Edit filter: ${c.text}`} onClick={(e) => setPanel({ key: c.key, rect: e.currentTarget.getBoundingClientRect() })}>{c.text}</button>
+                  <button aria-label={`Remove filter: ${c.text}`} onClick={() => setFilter(c.key, null)}>{"\u00D7"}</button>
+                </span>
               ))}
-            </tbody>
-          </table>
+              <button className="link-btn" onClick={grid.clearFilters}>Clear all</button>
+              <span className="grid-count-line">Showing {shown.length} of {apps.length}</span>
+            </div>}
+            {shown.length === 0 ? (
+              <div className="empty">No applications match the filters.</div>
+            ) : (
+              <table className="grid-table">
+                <thead>
+                  <tr>
+                    {grid.visible.map((col) => (
+                      <ColumnHead
+                        key={col.key}
+                        col={col}
+                        sort={grid.sort}
+                        filterOn={!!grid.filters[col.key]}
+                        onSort={() => grid.toggleSort(col.key)}
+                        onSortTo={(dir) => grid.sortTo(col.key, dir)}
+                        onFilter={(rect) => setPanel({ key: col.key, rect })}
+                        onHide={() => grid.hide(col.key)}
+                      />
+                    ))}
+                    {isAdmin && <th />}
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((a) => (
+                    <tr key={a.id} className="clickable" onClick={() => router.push(`/applications/${a.id}`)}>
+                      {grid.visible.map((col) => <td key={col.key}>{cellOf(col.key, a)}</td>)}
+                      {isAdmin && (
+                        <td style={{ textAlign: "right" }} onClick={(e) => e.stopPropagation()}>
+                          <RowMenu
+                            label={`Actions for ${a.applicantName}`}
+                            items={[
+                              { label: "Delete", danger: true, onSelect: () => remove(a) },
+                            ]}
+                          />
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </>
         )}
       </div>
+
+      {panel && (
+        <FilterPanel
+          col={COLUMNS.find((c) => c.key === panel.key)!}
+          rows={apps ?? []}
+          filter={grid.filters[panel.key]}
+          anchor={panel.rect}
+          onFilter={(f) => setFilter(panel.key, f)}
+          onClose={() => setPanel(null)}
+        />
+      )}
+      {colsMenu && (
+        <Popover anchor={colsMenu} align="right" label="Show or hide columns" onClose={() => setColsMenu(null)}>
+          <h4 className="pop-title">Columns</h4>
+          <div className="grid-choices">
+            {COLUMNS.map((c) => (
+              <label key={c.key} className="inline">
+                <input type="checkbox" checked={!grid.hidden.includes(c.key)} disabled={c.fixed} onChange={() => (grid.hidden.includes(c.key) ? grid.show(c.key) : grid.hide(c.key))} />
+                <span className="grid-choice-name">{c.label}</span>
+              </label>
+            ))}
+          </div>
+          <div className="grid-pop-foot">
+            <button className="link-btn" disabled={grid.hidden.length === 0} onClick={grid.showAll}>Show all</button>
+            <button className="btn small" onClick={() => setColsMenu(null)}>Done</button>
+          </div>
+        </Popover>
+      )}
     </>
   );
 }
