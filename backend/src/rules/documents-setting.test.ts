@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_CONFIG, programConfigSchema, type DocType, type ProgramConfig } from "../config/program-config.js";
+import { programConfigSchema, type DocType, type ProgramConfig } from "../config/program-config.js";
+import { MAC } from "../config/uwindsor-programs.js";
 import { evaluate } from "./evaluate.js";
 import type { Facts } from "./types.js";
 
@@ -11,7 +12,7 @@ const asOf = new Date("2026-12-11");
 const empty: Facts = { documents: [], english: [], letters: [] };
 // MAC with one required subject added (MAC itself asks for none), so every transcript check is present.
 const BASE: ProgramConfig = programConfigSchema.parse({
-  ...structuredClone(DEFAULT_CONFIG),
+  ...structuredClone(MAC),
   requiredSubjects: { minPercent: 50, maxMissing: 0, subjects: [{ id: "algorithms", label: "Algorithms", keywords: ["algorithm"] }] },
 });
 const cfgWith = (doc: DocType, req: Requirement): ProgramConfig => {

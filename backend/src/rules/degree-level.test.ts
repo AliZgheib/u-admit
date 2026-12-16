@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_CONFIG, NEW_PROGRAM_CONFIG, programConfigSchema, readConfig, type ProgramConfig } from "../config/program-config.js";
+import { NEW_PROGRAM_CONFIG, programConfigSchema, readConfig, type ProgramConfig } from "../config/program-config.js";
+import { MAC } from "../config/uwindsor-programs.js";
 import { evaluate } from "./evaluate.js";
 import type { Facts } from "./types.js";
 
@@ -50,13 +51,13 @@ test("degree level: length and level together read as one rule", () => {
 });
 
 test("degree level: with no minimum level, any level passes and the rule reads as before", () => {
-  const r = degreeRow(DEFAULT_CONFIG, withDegree({ title: "Bachelor of Science", field: "Computer Science", programYears: 4 }));
+  const r = degreeRow(MAC, withDegree({ title: "Bachelor of Science", field: "Computer Science", programYears: 4 }));
   assert.equal(r.status, "met");
   assert.equal(r.rule, "4-year degree in a related field");
 });
 
 test("degree level: a program saved before this setting accepts any level", () => {
-  const saved = JSON.parse(JSON.stringify(DEFAULT_CONFIG)) as Record<string, any>;
+  const saved = JSON.parse(JSON.stringify(MAC)) as Record<string, any>;
   delete saved.degree.minLevel;
   assert.equal(readConfig(saved).degree.minLevel, null);
 });

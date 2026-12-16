@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_CONFIG, programConfigSchema, readConfig, type ProgramConfig } from "../config/program-config.js";
+import { programConfigSchema, readConfig, type ProgramConfig } from "../config/program-config.js";
+import { MAC } from "../config/uwindsor-programs.js";
 import { evaluate } from "./evaluate.js";
 import type { EnglishResult, Facts } from "./types.js";
 
@@ -10,7 +11,7 @@ import type { EnglishResult, Facts } from "./types.js";
 const asOf = new Date("2026-12-13");
 const base: Facts = { documents: ["english_test"], english: [], letters: [], intake: "Fall 2027" };
 const bothScales = (patch: (c: ProgramConfig) => void = () => {}): ProgramConfig => {
-  const c = structuredClone(DEFAULT_CONFIG);
+  const c = structuredClone(MAC);
   c.languageTests.tests.toefl_2026 = { enabled: true, minOverall: 4.5, minBand: null, maxAtMin: null };
   patch(c);
   return programConfigSchema.parse(c);
@@ -60,7 +61,7 @@ test("toefl: the rule names both scales when both are accepted", () => {
 });
 
 test("toefl: a program saved before the 1 to 6 scale was added does not accept it", () => {
-  const saved = JSON.parse(JSON.stringify(DEFAULT_CONFIG)) as Record<string, any>;
+  const saved = JSON.parse(JSON.stringify(MAC)) as Record<string, any>;
   delete saved.languageTests.tests.toefl_2026;
   const read = readConfig(saved);
   assert.equal(read.languageTests.tests.toefl_2026.enabled, false);

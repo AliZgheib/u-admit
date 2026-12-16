@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_CONFIG, programConfigSchema, type ProgramConfig } from "../config/program-config.js";
+import { programConfigSchema, type ProgramConfig } from "../config/program-config.js";
+import { MAC } from "../config/uwindsor-programs.js";
 import { evaluate } from "./evaluate.js";
 import type { Course, Facts } from "./types.js";
 
 // FR-04 (SRS v1.3) and Priyanka's TC-11 / TC-12: averages computed from the course grades when the transcript
-// states none. MAC (DEFAULT_CONFIG): 70%, or 77% over the last 2 years; the latest attempt at a retake counts.
+// states none. MAC (MAC): 70%, or 77% over the last 2 years; the latest attempt at a retake counts.
 const asOf = new Date("2026-12-14");
 const c = (code: string, percent: number | null, extra: Partial<Course> = {}): Course => ({
   code,
@@ -20,7 +21,7 @@ const withCourses = (courses: Course[], extra: Partial<NonNullable<Facts["transc
   letters: [],
   transcript: { courses, ...extra },
 });
-const average = (f: Facts, cfg: ProgramConfig = DEFAULT_CONFIG) => evaluate(cfg, f, asOf).results.find((r) => r.id === "average")!;
+const average = (f: Facts, cfg: ProgramConfig = MAC) => evaluate(cfg, f, asOf).results.find((r) => r.id === "average")!;
 
 test("average: the transcript's own average is used when it states one", () => {
   const r = average(withCourses([c("CS101", 90), c("CS102", 90)], { average: { value: 68, scale: "percent" }, lastYearsAverage: 80 }));
@@ -46,7 +47,7 @@ test("average: weighted by credits when every course shows them", () => {
 test("average: the latest attempt at a retaken course counts, as the program's retake setting says", () => {
   const courses = [c("CS101", 40), c("CS101", 80), c("CS102", 80)];
   assert.equal(average(withCourses(courses)).value, "80% (computed)");
-  const all = programConfigSchema.parse({ ...structuredClone(DEFAULT_CONFIG), mainSubject: { ...DEFAULT_CONFIG.mainSubject, retakePolicy: "all" } });
+  const all = programConfigSchema.parse({ ...structuredClone(MAC), mainSubject: { ...MAC.mainSubject, retakePolicy: "all" } });
   assert.match(average(withCourses(courses), all).value, /^66\.7% \(computed\)/);
 });
 
@@ -58,7 +59,7 @@ test("average: withdrawn, in-progress and letter-only courses are left out, and 
 
 test("average: the rounded value is the one compared, so 69.96 counts as 70", () => {
   // (69.92 + 70) / 2 = 69.96, shown and compared as 70. Without the final-years route, 69.9 is simply below.
-  const noRoute = programConfigSchema.parse({ ...structuredClone(DEFAULT_CONFIG), average: { ...DEFAULT_CONFIG.average, lastYearsPercent: null } });
+  const noRoute = programConfigSchema.parse({ ...structuredClone(MAC), average: { ...MAC.average, lastYearsPercent: null } });
   assert.equal(average(withCourses([c("CS101", 69.92), c("CS102", 70)]), noRoute).status, "met");
   const below = average(withCourses([c("CS101", 69.8), c("CS102", 70)]), noRoute);
   assert.equal(below.status, "concern");
@@ -88,7 +89,7 @@ test("average: an average over the last years typed by staff wins over the compu
 });
 
 test("average: a program without the final-years route does not compute it", () => {
-  const msc = programConfigSchema.parse({ ...structuredClone(DEFAULT_CONFIG), average: { ...DEFAULT_CONFIG.average, lastYearsPercent: null } });
+  const msc = programConfigSchema.parse({ ...structuredClone(MAC), average: { ...MAC.average, lastYearsPercent: null } });
   const courses = [c("CS101", 55, { year: 1 }), c("CS401", 80, { year: 4 })];
   const r = average(withCourses(courses), msc);
   assert.equal(r.status, "concern");

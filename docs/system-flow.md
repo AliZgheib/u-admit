@@ -219,7 +219,7 @@ The evaluation is stored with the result, the settings it used (`config_snapshot
 - `programs.config` holds a program's settings as JSON. The rules engine reads nothing else, so changing a requirement needs no code change.
 - `PUT /programs/:id` checks the settings against the schema in `program-config.ts`, saves them and adds one to `programs.version`. New evaluations use the new settings. Earlier evaluations keep theirs.
 - `readConfig` reads saved settings through the same schema. A setting added after a program was saved gets its default, and each default keeps the old behaviour. For a program saved before these settings existed, Pearson is not accepted, backlogs are not checked and English results are measured to today. A saved program only changes when an admin changes it.
-- A new program copies the settings of an existing one (the Programs page copies the first program in the list). The first program of a university starts from `DEFAULT_CONFIG`, the Master of Applied Computing.
+- A new program copies the settings of an existing one (the Programs page copies the first program in the list). The first program of a university starts from `NEW_PROGRAM_CONFIG`, which asks for nothing until an admin turns settings on.
 
 ## Data model
 

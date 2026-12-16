@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { eq, inArray } from "drizzle-orm";
-import { DEFAULT_CONFIG } from "./config/program-config.js";
+import { MAC } from "./config/uwindsor-programs.js";
 import { getDb } from "./db/client.js";
 import { applications, documents, evaluations, programs } from "./db/schema.js";
 import { evaluate } from "./rules/evaluate.js";
@@ -16,10 +16,10 @@ const made: { prog: Record<string, string>; app: Record<string, string>; doc: Re
 before(async () => {
   const db = getDb();
   for (const org of [A, B]) {
-    const [p] = await db.insert(programs).values({ orgId: org, name: `Test ${org}`, config: DEFAULT_CONFIG }).returning();
+    const [p] = await db.insert(programs).values({ orgId: org, name: `Test ${org}`, config: MAC }).returning();
     const [a] = await db.insert(applications).values({ programId: p.id, applicantName: `Applicant ${org}`, intake: "Fall 2027", facts: emptyFacts(), createdBy: "test" }).returning();
     const [d] = await db.insert(documents).values({ applicationId: a.id, type: "transcript", filename: "t.pdf", storageKey: "postgres", contentB64: "AA==", contentType: "application/pdf", sizeBytes: 1, uploadedBy: "test" }).returning();
-    const [e] = await db.insert(evaluations).values({ applicationId: a.id, programVersion: 1, configSnapshot: DEFAULT_CONFIG, factsSnapshot: emptyFacts(), result: evaluate(DEFAULT_CONFIG, emptyFacts()), createdBy: "test" }).returning();
+    const [e] = await db.insert(evaluations).values({ applicationId: a.id, programVersion: 1, configSnapshot: MAC, factsSnapshot: emptyFacts(), result: evaluate(MAC, emptyFacts()), createdBy: "test" }).returning();
     made.prog[org] = p.id; made.app[org] = a.id; made.doc[org] = d.id; made.ev[org] = e.id;
   }
 });

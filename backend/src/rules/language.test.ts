@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_CONFIG, programConfigSchema, readConfig, type ProgramConfig } from "../config/program-config.js";
+import { programConfigSchema, readConfig, type ProgramConfig } from "../config/program-config.js";
+import { MAC } from "../config/uwindsor-programs.js";
 import { evaluate } from "./evaluate.js";
 import type { EnglishResult, Facts } from "./types.js";
 
@@ -10,7 +11,7 @@ const asOf = new Date("2026-12-11");
 const base: Facts = { documents: [], english: [], letters: [], intake: "Fall 2027" };
 const withResults = (english: EnglishResult[], extra: Partial<Facts> = {}): Facts => ({ ...base, english, ...extra });
 const cfgWith = (patch: (c: ProgramConfig) => void): ProgramConfig => {
-  const c = structuredClone(DEFAULT_CONFIG);
+  const c = structuredClone(MAC);
   patch(c);
   return programConfigSchema.parse(c);
 };
@@ -25,7 +26,7 @@ const ielts: EnglishResult = { test: "ielts", overall: 7, bands: { listening: 7,
 const tef = (overall: number, bands?: EnglishResult["bands"]): EnglishResult => ({ test: "tef", overall, bands, testDate: "2026-08-01" });
 
 test("french: a program saved before French tests existed asks for no French test", () => {
-  const old = structuredClone(DEFAULT_CONFIG) as Record<string, any>;
+  const old = structuredClone(MAC) as Record<string, any>;
   delete old.documents.french_test;
   for (const k of ["tef", "tcf", "delf"]) delete old.languageTests.tests[k];
   const c = readConfig(old);
@@ -35,13 +36,13 @@ test("french: a program saved before French tests existed asks for no French tes
 
 test("french: an English program ignores a French result and shows no French row", () => {
   const f = withResults([tef(5), ielts]);
-  assert.equal(row(DEFAULT_CONFIG, f, "english")?.status, "met");
-  assert.deepEqual(row(DEFAULT_CONFIG, f, "english")?.notes, []);
-  assert.equal(row(DEFAULT_CONFIG, f, "french"), undefined);
+  assert.equal(row(MAC, f, "english")?.status, "met");
+  assert.deepEqual(row(MAC, f, "english")?.notes, []);
+  assert.equal(row(MAC, f, "french"), undefined);
 });
 
 test("french: an English program with only a French result has no English test", () => {
-  assert.equal(row(DEFAULT_CONFIG, withResults([tef(5)]), "english")?.status, "missing");
+  assert.equal(row(MAC, withResults([tef(5)]), "english")?.status, "missing");
 });
 
 test("french: a French program checks levels and names them", () => {
@@ -92,7 +93,7 @@ test("french: optional French is checked only when a French result is given", ()
 
 test("french: a French test document row appears only when it is asked for", () => {
   const ids = (c: ProgramConfig) => evaluate(c, withResults([]), asOf).results.map((r) => r.id);
-  assert.ok(!ids(DEFAULT_CONFIG).includes("doc_french_test"));
+  assert.ok(!ids(MAC).includes("doc_french_test"));
   assert.ok(ids(cfgWith(french)).includes("doc_french_test"));
 });
 

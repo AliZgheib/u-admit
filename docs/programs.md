@@ -4,7 +4,7 @@ The graduate programs of the School of Computer Science at the University of Win
 
 **The reference is the Graduate Calendar, Winter 2027 (W6).** It is the newest source and has every program in one file (team decision, 13 Dec 2026). Where the calendar states a rule, the calendar wins. Where it is silent, the rule comes from the source the calendar points to (the Senate's English policy) or from the program's own Graduate Studies page and the admission page for all graduate programs.
 
-The settings are kept in code with their sources, in [uwindsor-programs.ts](../backend/src/config/uwindsor-programs.ts) (MAC is `DEFAULT_CONFIG` in [program-config.ts](../backend/src/config/program-config.ts)). Each program also carries its sources ([uwindsor-sources.ts](../backend/src/config/uwindsor-sources.ts)): every check on the results has a **Source** line that opens the page and shows the words it quotes, and the program page lists them. Every quote was checked word for word against its page. The tests in [cs-programs.test.ts](../backend/src/rules/cs-programs.test.ts) show they give the expected results. To put them on the site, run `npm run programs:apply` in `backend` (see [Programs from code](../README.md#programs-from-code) in the README): it shows the changes first, then saves them the way the Programs page does.
+The settings are kept in code with their sources, in [uwindsor-programs.ts](../backend/src/config/uwindsor-programs.ts) (MAC is `MAC` there, like the other programs; Faculty of Science programs are in [uwindsor-science.ts](../backend/src/config/uwindsor-science.ts)). Each program also carries its sources ([uwindsor-sources.ts](../backend/src/config/uwindsor-sources.ts)): every check on the results has a **Source** line that opens the page and shows the words it quotes, and the program page lists them. Every quote was checked word for word against its page. The tests in [cs-programs.test.ts](../backend/src/rules/cs-programs.test.ts) show they give the expected results. To put them on the site, run `npm run programs:apply` in `backend` (see [Programs from code](../README.md#programs-from-code) in the README): it shows the changes first, then saves them the way the Programs page does.
 
 - [Sources](#sources)
 - [Summary](#summary)
@@ -177,3 +177,13 @@ The result says "(computed)" and its note gives the number of courses and the me
 | Which degree the average comes from | PhD | Enters the master's average | More than one transcript per application |
 | The major average | MAC | Uses the overall average, stated or computed | A published list of MAC's core courses |
 | Which courses are "core" for backlogs | MAC | Confirms the failed courses listed | A published list of core courses |
+
+## Faculty of Science programs and a calendar warning (16 Dec 2026)
+
+Ten Faculty of Science programs were added from each program's Graduate Studies page and the admission page for all graduate programs (W2): Biological Sciences, Chemistry and Biochemistry, Physics, Mathematics and Statistics and Environmental Science, each as an MSc and a PhD. Their settings and sources are in [uwindsor-science.ts](../backend/src/config/uwindsor-science.ts). Earth Sciences is left out: its page says admission is suspended from Fall 2026.
+
+- **The Graduate Calendar was not available on 16 Dec 2026.** Both `graduate_calendar_winter_2027_0.pdf` and `_1.pdf` returned "not found". Every Computer Science source that links to `_0.pdf` (W6) therefore opens a missing file until the calendar is back or its new link is known. The quotes were checked word for word on 13 Dec; they were not re-checked.
+- **Values these pages do not state are assumptions:** the degree and its length, the GPA equivalent of each average, the reference-letter count where no page gives one (2 for a master's, 3 for a PhD), and the accepted degree fields. Confirm them with each department.
+- **TOEFL iBT is 83 on these pages**, not the 92 the Computer Science programs use. No page gives a minimum for the 1 to 6 TOEFL scale or for Duolingo, so both are off.
+- **Physics MSc:** the page asks for 75% "in the last 2 years of full-time study". The tool checks the transcript's overall average against 75%.
+- **Demo data:** `npm run demo:seed -- --org <id> --write` adds made-up applications (created by "demo-seed"); `--clear --write` removes exactly those.

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_CONFIG, NEW_PROGRAM_CONFIG, readConfig } from "../config/program-config.js";
+import { NEW_PROGRAM_CONFIG, readConfig } from "../config/program-config.js";
+import { MAC } from "../config/uwindsor-programs.js";
 import { MSC_CS, PHD_CS } from "../config/uwindsor-programs.js";
 import { NAME_CHECK } from "../config/uwindsor-sources.js";
 import { evaluate } from "./evaluate.js";
@@ -8,7 +9,7 @@ import { emptyFacts } from "./facts-schema.js";
 
 // SRS NFR-04: thresholds "name their source". Every check the three programs show links to where its rule
 // is published, so a reviewer can open the reference behind any result.
-const programs = [DEFAULT_CONFIG, MSC_CS, PHD_CS];
+const programs = [MAC, MSC_CS, PHD_CS];
 
 for (const cfg of programs) {
   test(`sources: every check of ${cfg.programName} has a source`, () => {
@@ -29,7 +30,7 @@ for (const cfg of programs) {
 }
 
 test("sources: a program saved before sources existed reads with none, and a new program starts with none", () => {
-  const saved = structuredClone(DEFAULT_CONFIG) as Record<string, unknown>;
+  const saved = structuredClone(MAC) as Record<string, unknown>;
   delete saved.sources;
   assert.deepEqual(readConfig(saved).sources, {});
   assert.deepEqual(NEW_PROGRAM_CONFIG.sources, {});

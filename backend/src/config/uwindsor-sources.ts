@@ -17,6 +17,23 @@ export const W4 = page("Graduate Studies: Computer Science (MSc)", "https://www.
 export const W5 = page("Graduate Studies: Computer Science (PhD)", "https://www.uwindsor.ca/graduate-studies/769/computer-science-phd-program");
 export const E1 = page("ETS: TOEFL iBT score scale update", "https://toeflaccess.ets.org/help/en/articles/11758616-toefl-ibt-score-scale-update-what-you-need-to-know");
 
+// W2's exemption from the English test: a degree "within the past two years" at a Canadian institution or in a
+// country on its list (the Senate's 2026 revision still points to that list). Names as W2 writes them, plus common spellings.
+export const GRADUATE_EXEMPTION: { countries: string[]; countriesIfTaughtInEnglish: string[]; withinYears: number } = {
+  countries: [
+    "Canada", "Anguilla", "Antigua & Barbuda", "Australia", "Bahamas", "Barbados", "Belize", "Bermuda",
+    "Botswana", "British Virgin Islands", "Cayman Islands", "Dominica", "Fiji", "Gambia", "Ghana",
+    "Gibraltar", "Grenada", "Guyana", "Ireland (Republic of)", "Ireland", "Jamaica", "Kenya", "Lesotho",
+    "Liberia", "Malawi", "Namibia", "New Zealand", "Nigeria", "Papua New Guinea", "St. Kitt's & Nevis",
+    "St. Lucia", "St. Vincent & the Grenadines", "Seychelles", "Sierra Leone", "Singapore",
+    "Solomon Islands", "Swaziland", "Eswatini", "Tanzania", "Tonga", "Trinidad & Tobago", "Turks & Caicos",
+    "Uganda", "United Kingdom", "UK", "U.S.A.", "United States", "United States of America", "Zambia",
+    "Zimbabwe",
+  ],
+  countriesIfTaughtInEnglish: ["Cameroon", "Malta", "Mauritius", "South Africa", "Vanuatu"],
+  withinYears: 2,
+};
+
 // W2's rules for every graduate program's English test.
 export const TEST_AGE = W2("All test scores are valid for 2 years from the date the test was taken. Tests must be valid at the beginning of the term in which a student starts their program.");
 export const EXEMPTION = W2("Within the past two years you have completed a university degree at a Canadian institution.");

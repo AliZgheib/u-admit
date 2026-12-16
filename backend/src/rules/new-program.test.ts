@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_CONFIG, NEW_PROGRAM_CONFIG, programConfigSchema, readConfig, type DocType, type ProgramConfig } from "../config/program-config.js";
+import { NEW_PROGRAM_CONFIG, programConfigSchema, readConfig, type DocType, type ProgramConfig } from "../config/program-config.js";
+import { MAC } from "../config/uwindsor-programs.js";
 import { evaluate } from "./evaluate.js";
 import type { Facts } from "./types.js";
 
@@ -66,19 +67,19 @@ test("new program: a field and a length that are set up are checked", () => {
 });
 
 test("new program: the MAC settings still run every check MAC asks for", () => {
-  const found = evaluate(DEFAULT_CONFIG, facts, asOf).results.map((r) => r.id);
+  const found = evaluate(MAC, facts, asOf).results.map((r) => r.id);
   for (const id of ["average", "main_subject_grades", "failed_courses", "degree"]) assert.ok(found.includes(id), id);
   // The calendar requires no subjects for MAC, so that check is not set up.
   assert.ok(!found.includes("required_subjects"));
 });
 
 test("a program saved with the old setting names still reads, with the same values", () => {
-  const saved = JSON.parse(JSON.stringify(DEFAULT_CONFIG)) as Record<string, any>;
+  const saved = JSON.parse(JSON.stringify(MAC)) as Record<string, any>;
   const { mainSubject, failedCourses, requiredSubjects, languageTests } = saved;
   saved.csGrades = { threshold: mainSubject.lowGradeBelow, maxBelow: mainSubject.maxLowGrades, csCodePrefixes: mainSubject.codePrefixes, retakePolicy: mainSubject.retakePolicy };
   saved.backlogs = failedCourses;
   saved.coreCourses = { minPercent: requiredSubjects.minPercent, maxMissing: requiredSubjects.maxMissing, categories: requiredSubjects.subjects };
   saved.english = languageTests;
   for (const key of ["mainSubject", "failedCourses", "requiredSubjects", "languageTests"]) delete saved[key];
-  assert.deepEqual(readConfig(saved), DEFAULT_CONFIG);
+  assert.deepEqual(readConfig(saved), MAC);
 });
