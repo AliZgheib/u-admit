@@ -141,12 +141,35 @@ export default function Documents({
   const [type, setType] = useState<DocType>("transcript");
   const [file, setFile] = useState<File | null>(null);
   const [fileKey, setFileKey] = useState(0);
-  const [busy, setBusy] = useState<string>("");
-  const [phase, setPhase] = useState("");
-  const [readingId, setReadingId] = useState("");
+  // Uploading is quick and only holds the Upload button. Reading a file takes longer and runs in the background,
+  // so the next file can be uploaded while earlier ones are still being read, and several can be read together.
+  const [uploading, setUploading] = useState(false);
+  const [working, setWorking] = useState<Record<string, "reading" | "adding" | "removing">>({});
+  const mark = (id: string, what?: "reading" | "adding" | "removing") =>
+    setWorking((w) => {
+      const next = { ...w };
+      if (what) next[id] = what;
+      else delete next[id];
+      return next;
+    });
   const factsRef = useRef(facts);
   factsRef.current = facts;
-  const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  // Adding readings to the form changes one shared set of facts, so they are added one after another.
+  const queueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const inOrder = <T,>(fn: () => Promise<T>): Promise<T> => {
+    const run = queueRef.current.then(fn, fn);
+    queueRef.current = run.catch(() => undefined);
+    return run;
+  };
+  // Messages stack, so one file's result does not replace another's. A success fades after a few seconds, an error stays until closed.
+  const [notes, setNotes] = useState<{ id: number; kind: "ok" | "err"; text: string }[]>([]);
+  const noteId = useRef(0);
+  const setMsg = (m: { kind: "ok" | "err"; text: string } | null) => {
+    if (!m) return;
+    const id = ++noteId.current;
+    setNotes((n) => [...n.slice(-3), { id, ...m }]);
+    if (m.kind === "ok") setTimeout(() => setNotes((n) => n.filter((x) => x.id !== id)), 8000);
+  };
   const [confirm, confirmDialog] = useConfirm();
   const [viewId, setViewId] = useState<string | null>(null);
   useEffect(() => {
@@ -173,7 +196,8 @@ export default function Documents({
 
   // Puts readings into the form and remembers which file each part came from. Asks first when a reading
   // would replace values that came from another file.
-  async function addToForm(list: DocumentRow[]): Promise<{ used: DocumentRow[]; skipped: string[] }> {
+  const addToForm = (list: DocumentRow[]) => inOrder(() => addToFormNow(list));
+  async function addToFormNow(list: DocumentRow[]): Promise<{ used: DocumentRow[]; skipped: string[] }> {
     let next = factsRef.current;
     const skipped: string[] = [];
     const used: DocumentRow[] = [];
@@ -205,19 +229,18 @@ export default function Documents({
 
   // Reads one file and adds what it found to the form. The reviewer checks the values on the next step.
   async function readAndAdd(row: DocumentRow, lead: string) {
-    setPhase("");
-    setReadingId(row.id);
+    mark(row.id, "reading");
     let reading: DocumentRow;
     try {
       const r = await api<{ extracted: unknown; holderName: string | null; nameCheck: DocumentRow["nameCheck"] }>(`/documents/${row.id}/extract`, json("POST", {}));
       reading = { ...row, extracted: r.extracted, holderName: r.holderName, nameCheck: r.nameCheck } as DocumentRow;
     } catch (e) {
-      setReadingId("");
+      mark(row.id);
       await load();
       setMsg({ kind: "err", text: `${lead}The document could not be read: ${e instanceof Error ? e.message : "unknown error"}. Choose Read with AI to try again.` });
       return;
     }
-    setReadingId("");
+    mark(row.id);
     const { used, skipped } = await addToForm([reading]);
     await load();
     if (skipped.length) setMsg({ kind: "err", text: `${lead}The test date was not found in the document, so enter this result by hand on the next step.` });
@@ -227,9 +250,7 @@ export default function Documents({
 
   async function upload() {
     if (!file) return;
-    setBusy("upload");
-    setPhase("Uploading...");
-    setMsg(null);
+    setUploading(true);
     try {
       const form = new FormData();
       form.append("docType", type);
@@ -238,37 +259,35 @@ export default function Documents({
       setFile(null);
       setFileKey((k) => k + 1);
       await load();
-      if (READABLE.includes(row.type)) await readAndAdd(row, "Uploaded. ");
-      else setMsg({ kind: "ok", text: "Uploaded." });
-      // A new file changes what the rules would see, so the page rechecks whether the results are current.
-      onUpdated?.();
+      if (READABLE.includes(row.type)) {
+        // The file is uploaded. It is read in the background, and the next file can be uploaded now.
+        readAndAdd(row, `${row.filename}: uploaded. `)
+          .then(() => onUpdated?.())
+          .catch((e) => fail(e, "Could not read the document"));
+      } else {
+        setMsg({ kind: "ok", text: `${row.filename}: uploaded.` });
+        // A new file changes what the rules would see, so the page rechecks whether the results are current.
+        onUpdated?.();
+      }
     } catch (e) {
       fail(e, "Upload failed");
     } finally {
-      setBusy("");
-      setPhase("");
-      setReadingId("");
+      setUploading(false);
     }
   }
 
   async function read(d: DocumentRow) {
-    setBusy(d.id);
-    setMsg(null);
     try {
-      await readAndAdd(d, "");
+      await readAndAdd(d, `${d.filename}: `);
       onUpdated?.();
     } catch (e) {
       fail(e, "Could not read the document");
-    } finally {
-      setBusy("");
-      setPhase("");
     }
   }
 
   // Adds an earlier reading that was not added yet, for example after declining a replacement.
   async function apply(list: DocumentRow[]) {
-    setBusy("apply");
-    setMsg(null);
+    list.forEach((d) => mark(d.id, "adding"));
     try {
       const { used, skipped } = await addToForm(list);
       await load();
@@ -278,7 +297,7 @@ export default function Documents({
     } catch (e) {
       fail(e, "Could not save the values");
     } finally {
-      setBusy("");
+      list.forEach((d) => mark(d.id));
     }
   }
 
@@ -290,7 +309,7 @@ export default function Documents({
       danger: true,
     });
     if (!ok) return;
-    setBusy(d.id);
+    mark(d.id, "removing");
     try {
       await api(`/documents/${d.id}`, { method: "DELETE" });
       await load();
@@ -298,7 +317,7 @@ export default function Documents({
     } catch (e) {
       fail(e, "Could not remove");
     } finally {
-      setBusy("");
+      mark(d.id);
     }
   }
 
@@ -309,7 +328,12 @@ export default function Documents({
       <header><h2>Documents</h2><span className="hint">PDF, PNG, JPEG or WEBP, up to 4 MB</span></header>
       <div className="body">
         {confirmDialog}
-        {msg && <div className={`msg ${msg.kind}`}>{msg.text}</div>}
+        {notes.map((n) => (
+          <div className={`msg ${n.kind}`} key={n.id} style={{ display: "flex", gap: 10, alignItems: "flex-start", justifyContent: "space-between" }}>
+            <span>{n.text}</span>
+            <button className="btn small" aria-label="Dismiss" onClick={() => setNotes((all) => all.filter((x) => x.id !== n.id))}>Close</button>
+          </div>
+        ))}
         <div className="upload">
           <div><label htmlFor="doc-type">Document type</label>
             <select id="doc-type" value={type} onChange={(e) => setType(e.target.value as DocType)}>
@@ -321,7 +345,7 @@ export default function Documents({
               <span className={file ? "" : "none"} title={file?.name}>{file ? file.name : "No file chosen"}</span>
             </div>
             <input id="doc-file" className="sr-only" key={fileKey} type="file" accept="application/pdf,image/png,image/jpeg,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
-          <button className="btn primary" disabled={!file || busy === "upload"} onClick={upload}>{phase || "Upload"}</button>
+          <button className="btn primary" disabled={!file || uploading} onClick={upload}>{uploading ? "Uploading..." : "Upload"}</button>
         </div>
         {docs.length === 0 ? (
           <p className="hint" style={{ marginTop: 14 }}>No documents yet. Upload the transcript and the English test first. The tool reads each one and fills in the facts for you to check.</p>
@@ -333,13 +357,13 @@ export default function Documents({
                   <div className="doc-type">{DOC_LABELS[d.type]}</div>
                   <button className="doc-file" title={d.filename} onClick={() => openFile(d.id).catch((e) => setMsg({ kind: "err", text: e.message }))}>{d.filename}</button>
                   <div className="hint">{kb(d.sizeBytes)}</div>
-                  {readingId === d.id && <div className="reading" role="status"><i className="spinner" aria-hidden="true" />Reading the document...</div>}
+                  {working[d.id] === "reading" && <div className="reading" role="status"><i className="spinner" aria-hidden="true" />Reading the document...</div>}
                 </div>
                 <div className="doc-actions">
-                  {READABLE.includes(d.type) && d.extracted != null && !d.confirmed && <button className="btn small primary" disabled={busy !== ""} onClick={() => apply([d])}>Add to the form</button>}
+                  {READABLE.includes(d.type) && d.extracted != null && !d.confirmed && <button className="btn small primary" disabled={!!working[d.id]} onClick={() => apply([d])}>Add to the form</button>}
                   {READABLE.includes(d.type) && d.extracted != null && <button className="btn small" onClick={() => setViewId(d.id)}>View reading</button>}
-                  {READABLE.includes(d.type) && <button className="btn small" disabled={busy !== ""} onClick={() => read(d)}>{busy === d.id ? "Reading..." : d.extracted != null ? "Read again" : "Read with AI"}</button>}
-                  <button className="btn small danger" disabled={busy !== ""} onClick={() => remove(d)}>Remove</button>
+                  {READABLE.includes(d.type) && <button className="btn small" disabled={!!working[d.id]} onClick={() => read(d)}>{working[d.id] === "reading" ? "Reading..." : d.extracted != null ? "Read again" : "Read with AI"}</button>}
+                  <button className="btn small danger" disabled={!!working[d.id]} onClick={() => remove(d)}>Remove</button>
                 </div>
               </li>
             ))}
@@ -363,7 +387,7 @@ export default function Documents({
               </dl>
               <div className="row" style={{ marginTop: 16 }}>
                 <div className="fit"><button className="btn small" onClick={() => openFile(viewing.id).catch((e) => setMsg({ kind: "err", text: e.message }))}>Open the document</button></div>
-                {!viewing.confirmed && <div className="fit"><button className="btn small primary" disabled={busy !== ""} onClick={async () => { await apply([viewing]); setViewId(null); }}>Add to the form</button></div>}
+                {!viewing.confirmed && <div className="fit"><button className="btn small primary" disabled={!!working[viewing.id]} onClick={async () => { await apply([viewing]); setViewId(null); }}>Add to the form</button></div>}
               </div>
             </div>
           </div>
