@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useConfirm } from "@/components/Confirm";
 import RowMenu from "@/components/RowMenu";
+import { Sk } from "@/components/Skeleton";
 import { useMe } from "@/components/Shell";
 import { json, useApi } from "@/lib/api";
 import type { ProgramRow } from "@/lib/types";
@@ -29,7 +30,7 @@ function Programs() {
       .catch((e) => setMsg({ kind: "err", text: e.message }));
   }, [api]);
 
-  if (!loaded) return msg ? <div className="msg err">{msg.text}</div> : <div className="empty">Loading...</div>;
+  if (!loaded && msg) return <div className="msg err">{msg.text}</div>;
 
   const open = (id: string) => router.push(`/programs/${id}`);
 
@@ -103,6 +104,14 @@ function Programs() {
         <h1>Programs</h1>
         <p className="sub">What each program asks of applicants. Open a program to see its settings.</p>
         {msg && <div className={`msg ${msg.kind}`}>{msg.text}</div>}
+        {me === null && (
+          <div className="panel" aria-hidden="true">
+            <div className="body row">
+              <span className="sk" style={{ width: 300, height: 36 }} />
+              <span className="sk" style={{ width: 112, height: 36 }} />
+            </div>
+          </div>
+        )}
         {isAdmin && (
           <div className="panel">
             <div className="body row">
@@ -115,6 +124,14 @@ function Programs() {
           <table>
             <thead><tr><th>Program</th><th>Version</th><th>Updated</th>{isAdmin && <th />}</tr></thead>
             <tbody>
+              {!loaded && [0, 1, 2, 3, 4].map((i) => (
+                <tr key={i} aria-hidden="true">
+                  <td><span className="name-btn"><Sk w={[200, 150, 240, 180, 130][i]} /></span></td>
+                  <td><Sk w={22} /></td>
+                  <td><Sk w={76} /></td>
+                  {isAdmin && <td />}
+                </tr>
+              ))}
               {all.map((p) => (
                 <tr key={p.id} className="clickable" onClick={() => open(p.id)}>
                   <td><button className="name-btn" onClick={(e) => { e.stopPropagation(); open(p.id); }}>{p.name}</button></td>

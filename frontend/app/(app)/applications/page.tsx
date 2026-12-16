@@ -10,6 +10,7 @@ import IntakeFields from "@/components/IntakeFields";
 import Popover from "@/components/Popover";
 import RowMenu from "@/components/RowMenu";
 import { useMe } from "@/components/Shell";
+import { Sk } from "@/components/Skeleton";
 import { json, useApi } from "@/lib/api";
 import { type Column, exportRows, filterChips, localDay, useGrid } from "@/lib/grid";
 import { defaultIntake, joinIntake, TERMS } from "@/lib/intake";
@@ -145,6 +146,31 @@ function Dashboard() {
         return null;
     }
   };
+  // The same markup as a real row, with grey blocks of varied widths in place of the values.
+  const skeletonCell = (key: string, i: number): ReactNode => {
+    const v = (a: number, b: number, c: number) => [a, b, c][i % 3];
+    switch (key) {
+      case "applicant":
+        return <span className="name-btn"><Sk w={v(130, 100, 150)} /></span>;
+      case "program":
+        return <Sk w={v(170, 210, 140)} />;
+      case "intake":
+        return <Sk w={78} />;
+      case "status":
+        return <span className="pill sk-pill">{"Decided"}</span>;
+      case "evaluation":
+        return (
+          <>
+            <div className="tally sk-tally" />
+            <div className="tally-text"><Sk w={v(110, 90, 130)} /></div>
+          </>
+        );
+      case "updated":
+        return <Sk w={76} />;
+      default:
+        return null;
+    }
+  };
   const shown = grid.shown;
   const chips = filterChips(COLUMNS, grid.filters);
   const sortNote = grid.sort ? `Sorted by ${COLUMNS.find((c) => c.key === grid.sort!.key)?.label}, ${grid.sort.dir === "asc" ? "ascending" : "descending"}` : "";
@@ -178,15 +204,32 @@ function Dashboard() {
       <div className="panel">
         <header>
           <h2>Applications</h2>
-          {apps !== null && apps.length > 0 && (
+          {(apps === null || apps.length > 0) && (
             <div className="head-actions">
-              <button className={`btn${grid.hidden.length ? " on" : ""}`} aria-haspopup="menu" onClick={(e) => setColsMenu(e.currentTarget.getBoundingClientRect())}>Columns{grid.hidden.length ? ` (${grid.hidden.length} hidden)` : ""}</button>
-              <ExportMenu build={buildExport} filename="uadmit-applications" disabled={shown.length === 0} />
+              <button disabled={apps === null} className={`btn${grid.hidden.length ? " on" : ""}`} aria-haspopup="menu" onClick={(e) => setColsMenu(e.currentTarget.getBoundingClientRect())}>Columns{grid.hidden.length ? ` (${grid.hidden.length} hidden)` : ""}</button>
+              <ExportMenu build={buildExport} filename="uadmit-applications" disabled={apps === null || shown.length === 0} />
             </div>
           )}
         </header>
         {apps === null ? (
-          <div className="empty">Loading...</div>
+          <table className="grid-table" aria-hidden="true" style={{ pointerEvents: "none" }}>
+            <thead>
+              <tr>
+                {grid.visible.map((col) => (
+                  <ColumnHead key={col.key} col={col} sort={null} filterOn={false} onSort={() => {}} onSortTo={() => {}} onFilter={() => {}} onHide={() => {}} />
+                ))}
+                {isAdmin && <th />}
+              </tr>
+            </thead>
+            <tbody>
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <tr key={i}>
+                  {grid.visible.map((col) => <td key={col.key}>{skeletonCell(col.key, i)}</td>)}
+                  {isAdmin && <td />}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         ) : apps.length === 0 ? (
           <div className="empty">No applications yet. Create the first one above.</div>
         ) : (

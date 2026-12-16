@@ -487,3 +487,14 @@ a.ov-kpi:hover { border-color: #9db8e0; box-shadow: 0 2px 8px rgba(15, 28, 48, 0
 .ov-fill > .panel { display: flex; flex-direction: column; }
 .ov-fill > .panel > .body { flex: 1; display: flex; flex-direction: column; }
 .ov-fill .ov-cols { flex: 1; height: auto; min-height: 150px; }
+
+/* Loading placeholders: grey blocks with a slow shimmer, built into the real layout so nothing moves when the data arrives. */
+.sk { display: inline-block; vertical-align: top; max-width: 100%; color: transparent; user-select: none; border-radius: 4px; background: linear-gradient(90deg, var(--line-soft) 25%, #f4f6f9 40%, var(--line-soft) 60%); background-size: 300% 100%; animation: sk-shimmer 1.5s ease-in-out infinite; }
+i.sk { display: block; }
+@keyframes sk-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.sk-ring { position: absolute; left: 50%; top: 50%; width: 166px; height: 166px; margin: -83px 0 0 -83px; border-radius: 50%; background: linear-gradient(90deg, var(--line-soft) 25%, #f4f6f9 40%, var(--line-soft) 60%); background-size: 300% 100%; animation: sk-shimmer 1.5s ease-in-out infinite; -webkit-mask: radial-gradient(circle, transparent 57px, #000 58px); mask: radial-gradient(circle, transparent 57px, #000 58px); }
+.ov-legend-list i.sk { width: 12px; height: 12px; border-radius: 3px; }
+@media (prefers-reduced-motion: reduce) { .sk, .sk-ring { animation: none; } }
+.pill.sk-pill, .tally.sk-tally { background: linear-gradient(90deg, var(--line-soft) 25%, #f4f6f9 40%, var(--line-soft) 60%); background-size: 300% 100%; animation: sk-shimmer 1.5s ease-in-out infinite; color: transparent; user-select: none; }
+.tally.sk-tally { width: 120px; }
+@media (prefers-reduced-motion: reduce) { .pill.sk-pill, .tally.sk-tally { animation: none; } }

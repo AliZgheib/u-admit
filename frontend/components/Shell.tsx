@@ -6,6 +6,9 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { UserButton, useOrganization } from "@clerk/nextjs";
 import { ApiError, useApi } from "@/lib/api";
 
+// These pages show their headings at once and put placeholders where data loads, so they do not wait for the role check.
+const SHOWS_WHILE_LOADING = ["/", "/applications", "/programs", "/team"];
+
 export type Me = { userId: string; orgId: string; role: "admin" | "member" };
 const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext);
@@ -29,6 +32,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       .catch((e: unknown) => setError(e instanceof ApiError ? e.message : "Cannot reach the server"));
   }, [api, isLoaded, orgId]);
 
+  const early = isLoaded && SHOWS_WHILE_LOADING.includes(path);
   const isOn = (href: string) => path === href || (href !== "/" && path.startsWith(href));
   const links = [
     { href: "/", label: "Overview" },
@@ -61,7 +65,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </nav>
       <main className="wrap">
-        {error ? <div className="msg err">{error}</div> : !me ? <div className="empty">Loading...</div> : <MeContext.Provider key={me.orgId} value={me}>{children}</MeContext.Provider>}
+        {error ? <div className="msg err">{error}</div> : !me && !early ? <div className="empty">Loading...</div> : <MeContext.Provider key={orgId ?? me?.orgId} value={me}>{children}</MeContext.Provider>}
       </main>
     </>
   );
