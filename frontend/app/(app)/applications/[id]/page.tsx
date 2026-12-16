@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Documents from "@/components/Documents";
 import Sources from "@/components/Sources";
 import IntakeFields from "@/components/IntakeFields";
+import { PageSkeleton } from "@/components/Skeleton";
 import { json, useApi } from "@/lib/api";
 import { joinIntake, splitIntake } from "@/lib/intake";
 import {
@@ -133,7 +134,7 @@ function Page_() {
     }
   }, [api, id]);
 
-  if (!app || !facts) return msg ? <div className="msg err">{msg.text}</div> : <div className="empty">Loading...</div>;
+  if (!app || !facts) return msg ? <div className="msg err">{msg.text}</div> : <PageSkeleton />;
 
   const set = (patch: Partial<Facts>) => setFacts({ ...facts, ...patch });
   const tr = facts.transcript ?? { courses: [] };

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { useMe } from "@/components/Shell";
+import { PageSkeleton } from "@/components/Skeleton";
 import { json, useApi } from "@/lib/api";
 import { CEFR_LEVELS, DOC_LABELS, DOC_TYPES, TEST_INFO, TEST_KEYS, TEST_LABELS, type DocType, type Language, type ProgramConfig, type ProgramRow, type Requirement } from "@/lib/types";
 import Sources from "@/components/Sources";
@@ -111,7 +112,7 @@ function Program() {
       .catch((e) => { setMsg({ kind: "err", text: e.message }); setLoaded(true); });
   }, [api, id]);
 
-  if (!loaded) return <div className="empty">Loading...</div>;
+  if (!loaded) return <PageSkeleton />;
   if (!row || !cfg) {
     return (
       <>
@@ -388,5 +389,5 @@ function Program() {
 
 export default function Page() {
   // useSearchParams needs a Suspense boundary.
-  return <Suspense fallback={<div className="empty">Loading...</div>}><Program /></Suspense>;
+  return <Suspense fallback={<PageSkeleton />}><Program /></Suspense>;
 }

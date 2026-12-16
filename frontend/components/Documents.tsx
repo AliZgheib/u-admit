@@ -1,5 +1,6 @@
 "use client";
 
+import { Sk } from "@/components/Skeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConfirm } from "@/components/Confirm";
 import { json, useApi, useOpenFile } from "@/lib/api";
@@ -138,6 +139,7 @@ export default function Documents({
   const api = useApi();
   const openFile = useOpenFile();
   const [docs, setDocs] = useState<DocumentRow[]>([]);
+  const [docsLoaded, setDocsLoaded] = useState(false);
   const [type, setType] = useState<DocType>("transcript");
   const [file, setFile] = useState<File | null>(null);
   const [fileKey, setFileKey] = useState(0);
@@ -183,6 +185,7 @@ export default function Documents({
     try {
       const list = await api<DocumentRow[]>(`/applications/${applicationId}/documents`);
       setDocs(list);
+      setDocsLoaded(true);
       onCount?.(list.length);
     } catch (e) {
       setMsg({ kind: "err", text: e instanceof Error ? e.message : "Could not load documents" });
@@ -347,7 +350,18 @@ export default function Documents({
             <input id="doc-file" className="sr-only" key={fileKey} type="file" accept="application/pdf,image/png,image/jpeg,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
           <button className="btn primary" disabled={!file || uploading} onClick={upload}>{uploading ? "Uploading..." : "Upload"}</button>
         </div>
-        {docs.length === 0 ? (
+        {!docsLoaded ? (
+          <ul className="docs" aria-hidden="true">
+            {[170, 130].map((w) => (
+              <li className="doc" key={w}>
+                <div className="doc-main">
+                  <div className="doc-type"><Sk w={90} /></div>
+                  <span className="doc-file"><Sk w={w} /></span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : docs.length === 0 ? (
           <p className="hint" style={{ marginTop: 14 }}>No documents yet. Upload the transcript and the English test first. The tool reads each one and fills in the facts for you to check.</p>
         ) : (
           <ul className="docs">

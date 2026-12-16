@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { UserButton, useOrganization } from "@clerk/nextjs";
+import { PageSkeleton } from "@/components/Skeleton";
 import { ApiError, useApi } from "@/lib/api";
 
 // These pages show their headings at once and put placeholders where data loads, so they do not wait for the role check.
@@ -65,7 +66,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </nav>
       <main className="wrap">
-        {error ? <div className="msg err">{error}</div> : !me && !early ? <div className="empty">Loading...</div> : <MeContext.Provider key={orgId ?? me?.orgId} value={me}>{children}</MeContext.Provider>}
+        {error ? <div className="msg err">{error}</div> : !me && !early ? (SHOWS_WHILE_LOADING.includes(path) ? null : <PageSkeleton />) : <MeContext.Provider key={orgId ?? me?.orgId} value={me}>{children}</MeContext.Provider>}
       </main>
     </>
   );

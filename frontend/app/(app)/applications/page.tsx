@@ -189,7 +189,7 @@ function Dashboard() {
 
       <div className="panel">
         <header><h2>New application</h2></header>
-        {programs.length === 0 && <p className="hint" style={{ padding: "14px 18px 0", margin: 0 }}>This university has no program yet. {isAdmin ? "Add one under Programs, then come back to create an application." : "Ask an admin to add one."}</p>}
+        {apps !== null && programs.length === 0 && <p className="hint" style={{ padding: "14px 18px 0", margin: 0 }}>This university has no program yet. {isAdmin ? "Add one under Programs, then come back to create an application." : "Ask an admin to add one."}</p>}
         <form className="body row" onSubmit={create}>
           <div><label>Program</label>
             <select value={programId} onChange={(e) => setProgramId(e.target.value)} required>
