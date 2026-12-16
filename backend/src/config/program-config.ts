@@ -40,8 +40,8 @@ export const TEST_INFO = {
   ielts: { label: "IELTS", language: "english", cefr: false, neverExpires: false },
   // TOEFL iBT moved from a 0 to 120 scale to a 1 to 6 scale on 21 January 2026 (ETS), so each scale is
   // its own test with its own minimums. A report's date says which scale it uses.
-  toefl: { label: "TOEFL iBT, 0 to 120 (taken before 21 Jan 2026)", language: "english", cefr: false, neverExpires: false },
-  toefl_2026: { label: "TOEFL iBT, 1 to 6 (taken from 21 Jan 2026)", language: "english", cefr: false, neverExpires: false },
+  toefl: { label: "TOEFL iBT, 0 to 120", language: "english", cefr: false, neverExpires: false },
+  toefl_2026: { label: "TOEFL iBT, 1 to 6", language: "english", cefr: false, neverExpires: false },
   duolingo: { label: "Duolingo", language: "english", cefr: false, neverExpires: false },
   pearson: { label: "Pearson (PTE Academic)", language: "english", cefr: false, neverExpires: false },
   tef: { label: "TEF Canada", language: "french", cefr: true, neverExpires: false },
