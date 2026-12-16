@@ -512,8 +512,42 @@ router.get("/analytics", wrap(async (_req, res) => {
   }
 
   const agreed = fb.filter((f) => f.agreed).length;
+
+  // How many applications each program and each intake has, for the Overview charts.
+  const programNames = new Map((await orgPrograms(actorOf(res).orgId)).map((p) => [p.id, p.name]));
+  const byProgram = Object.entries(count(apps, (a) => a.programId))
+    .map(([id, n]) => ({ name: programNames.get(id) ?? "Unknown program", count: n }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  const termOrder = ["Winter", "Summer", "Fall"];
+  const byIntake = Object.entries(count(apps, (a) => a.intake))
+    .map(([intake, n]) => ({ intake, count: n }))
+    .sort((a, b) => {
+      const [ta, ya] = a.intake.split(" ");
+      const [tb, yb] = b.intake.split(" ");
+      return Number(ya) - Number(yb) || termOrder.indexOf(ta) - termOrder.indexOf(tb);
+    });
+
+  // Applications created and decisions recorded in each calendar month, oldest first, with empty months between filled in.
+  const monthOf = (d: Date) => d.toISOString().slice(0, 7);
+  const made = count(apps, (a) => monthOf(a.createdAt));
+  const decidedIn = count([...latestDecision.values()], (d) => monthOf(d.decidedAt));
+  const months = [...new Set([...Object.keys(made), ...Object.keys(decidedIn)])].sort();
+  const byMonth: { month: string; created: number; decided: number }[] = [];
+  if (months.length) {
+    let [y, m] = months[0].split("-").map(Number);
+    const [ly, lm] = months[months.length - 1].split("-").map(Number);
+    while (y < ly || (y === ly && m <= lm)) {
+      const key = `${y}-${String(m).padStart(2, "0")}`;
+      byMonth.push({ month: key, created: made[key] ?? 0, decided: decidedIn[key] ?? 0 });
+      if (++m > 12) [y, m] = [y + 1, 1];
+    }
+  }
+
   res.json({
     applications: { total: apps.length, byStatus: count(apps, (a) => a.status) },
+    byProgram,
+    byIntake,
+    byMonth,
     decisions: { total: latestDecision.size, byOutcome: count([...latestDecision.values()], (d) => d.outcome) },
     mostFlagged: Object.entries(flagged)
       .map(([id, v]) => ({ id, ...v }))

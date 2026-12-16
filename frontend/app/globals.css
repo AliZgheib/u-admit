@@ -418,3 +418,65 @@ th:hover .th-dots, th:focus-within .th-dots, .th-dots[aria-expanded=true], .th-d
 .export-list { position: absolute; top: calc(100% + 4px); right: 0; z-index: 30; min-width: 100%; display: grid; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(15, 28, 48, 0.2); padding: 4px; }
 .export-list button { background: none; border: 0; border-radius: 4px; padding: 8px 12px; font: inherit; font-size: 14px; text-align: left; white-space: nowrap; color: var(--ink); cursor: pointer; }
 .export-list button:hover, .export-list button:focus-visible { background: #f0f3f8; outline: none; }
+
+/* Overview charts. Blue ramp for the pipeline, four fixed colours for decisions, the evaluation colours for flags. */
+.ov { --ov-p1: #84b9f3; --ov-p2: #2370cd; --ov-p3: #0e3d7e; --ov-d1: #008a17; --ov-d2: #ee7fac; --ov-d3: #6a4ce2; --ov-d4: #00b894; --ov-needs: #d98a1c; --ov-missing: #8d97a6; --ov-count: #6b7a90; display: grid; gap: 16px; margin-bottom: 16px; }
+.ov-g4 { grid-template-columns: repeat(4, 1fr); }
+.ov-g2 { grid-template-columns: 1fr 1fr; }
+.ov-g21 { grid-template-columns: 1.15fr 1fr; }
+@media (max-width: 900px) { .ov-g4 { grid-template-columns: repeat(2, 1fr); } .ov-g2, .ov-g21 { grid-template-columns: 1fr; } }
+.ov > .panel { min-width: 0; margin-bottom: 0; }
+.ov-kpi { display: block; color: inherit; text-decoration: none; padding: 16px 18px; position: relative; overflow: hidden; }
+.ov-kpi::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c, var(--navy)); }
+a.ov-kpi:hover { border-color: #9db8e0; box-shadow: 0 2px 8px rgba(15, 28, 48, 0.1); }
+.ov-kpi .l { font-size: 13px; color: var(--muted); font-weight: 600; }
+.ov-kpi .n { font-family: var(--font-serif), Georgia, serif; font-size: 38px; font-weight: 600; line-height: 1.1; color: var(--navy); margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+.ov-kpi .s { font-size: 12.5px; color: var(--muted); }
+.ov-meter { height: 8px; border-radius: 4px; background: var(--line-soft); margin-top: 10px; overflow: hidden; }
+.ov-meter.big { height: 12px; margin-top: 0; }
+.ov-meter i { display: block; height: 100%; border-radius: 4px; }
+.ov-seg { display: flex; height: 34px; gap: 2px; border-radius: 6px; overflow: hidden; }
+.ov-seg > div { display: flex; align-items: center; justify-content: center; font-weight: 650; font-size: 14px; min-width: 0; }
+.ov-legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 12px; font-size: 13.5px; }
+.ov-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.ov-rows { display: flex; flex-direction: column; gap: 11px; }
+.ov-row { display: grid; grid-template-columns: minmax(110px, 230px) 1fr 34px; gap: 10px; align-items: center; font-size: 14px; }
+.ov-row .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-row .v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 650; }
+.ov-track { height: 14px; display: flex; gap: 2px; }
+.ov-track i { display: block; height: 100%; }
+.ov-track i:last-child { border-radius: 0 4px 4px 0; }
+.ov-legend i.sw { border-radius: 2px; }
+.ov-donutwrap { display: flex; gap: 26px; align-items: center; flex-wrap: wrap; }
+.ov-donut { position: relative; width: 190px; height: 190px; flex: none; }
+.ov-donut svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ov-donut circle { fill: none; stroke-width: 26; }
+.ov-donut .c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.ov-donut .c b { font-family: var(--font-serif), Georgia, serif; font-size: 34px; font-weight: 600; color: var(--navy); line-height: 1; }
+.ov-donut .c span { font-size: 12.5px; color: var(--muted); }
+.ov-legend-list { display: flex; flex-direction: column; gap: 9px; min-width: 210px; flex: 1; }
+.ov-legend-list > div { display: grid; grid-template-columns: 12px 1fr auto auto; gap: 9px; align-items: center; font-size: 14px; }
+.ov-legend-list i { width: 12px; height: 12px; border-radius: 3px; }
+.ov-legend-list em { font-style: normal; color: var(--muted); font-size: 13px; width: 38px; text-align: right; }
+.ov-legend-list b { font-variant-numeric: tabular-nums; }
+.ov-tog { display: inline-flex; border: 1px solid #b6c0ce; border-radius: 6px; overflow: hidden; }
+.ov-tog button { border: 0; background: #fff; padding: 3px 11px; font: inherit; font-size: 13px; color: var(--navy); cursor: pointer; }
+.ov-tog button.on { background: var(--navy); color: #fff; }
+.ov-cols { display: flex; gap: 8px; align-items: flex-end; height: 160px; padding-top: 8px; }
+.ov-cols .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; font-size: 13px; min-width: 0; }
+.ov-cols .col .b { width: 100%; max-width: 48px; background: var(--ov-count); border-radius: 4px 4px 0 0; }
+.ov-cols .col b { font-variant-numeric: tabular-nums; }
+.ov-cols .col span { color: var(--muted); font-size: 12px; line-height: 1.25; text-align: center; }
+.ov-cols .col span em { display: block; font-style: normal; color: var(--ink, inherit); }
+.ov-big { font-family: var(--font-serif), Georgia, serif; font-size: 52px; font-weight: 600; line-height: 1; color: var(--navy); }
+
+.ov-g1 { grid-template-columns: 1fr; }
+.ov-months { display: flex; gap: 10px; align-items: flex-end; height: 170px; padding-top: 6px; }
+.ov-months .mo { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.ov-months .pair { width: 100%; max-width: 54px; flex: 1; display: flex; align-items: flex-end; gap: 2px; }
+.ov-months .pair { padding-top: 16px; box-sizing: border-box; }
+.ov-months .pair .bar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; font-size: 11.5px; color: var(--ink); font-variant-numeric: tabular-nums; min-width: 0; }
+.ov-months .pair .bar i { display: block; flex: none; width: 100%; border-radius: 4px 4px 0 0; }
+.ov-months .pair .a i { background: var(--ov-count); }
+.ov-months .pair .b i { background: var(--ov-p3); }
+.ov-months span { white-space: nowrap; }
