@@ -6,7 +6,7 @@ import { evaluate } from "./evaluate.js";
 import type { Facts } from "./types.js";
 
 // A program can ask for a degree of at least some level, such as a master's for a PhD. The Graduate Calendar
-// (Winter 2027) asks PhD applicants for "a Master's degree or, in exceptional cases, a four-year Bachelor's
+// (Spring 2027) asks PhD applicants for "a Master's degree or, in exceptional cases, a four-year Bachelor's
 // degree", so a bachelor's is flagged for the reviewer, not failed.
 const asOf = new Date("2026-12-13");
 const program = (patch: (c: ProgramConfig) => void): ProgramConfig => {

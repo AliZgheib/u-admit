@@ -6,7 +6,7 @@ import { evaluate } from "./evaluate.js";
 import type { EnglishResult, Facts } from "./types.js";
 
 // TOEFL iBT reports use a 1 to 6 scale for tests taken from 21 January 2026 and the 0 to 120 scale before
-// it (ETS). The Graduate Calendar (Winter 2027) asks for 4.5; reports from before the change keep the old
+// it (ETS). The Graduate Calendar (Spring 2027) asks for 4.5; reports from before the change keep the old
 // minimums. Each scale is its own test, and a score on the wrong scale for its date is not compared.
 const asOf = new Date("2026-12-13");
 const base: Facts = { documents: ["english_test"], english: [], letters: [], intake: "Fall 2027" };

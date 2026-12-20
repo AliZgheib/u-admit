@@ -7,7 +7,7 @@ import { calendar, E1, EXEMPTION, GRADUATE_EXEMPTION, NAME_CHECK, TEST_AGE, TRAN
 // with the saved programs and writes the differences. To add a program, add its settings here with a source
 // for each value, and a test in src/rules/cs-programs.test.ts.
 //
-// The Graduate Calendar, Winter 2027 (W6) is the reference. Where it is silent, the program's own page
+// The current Graduate Calendar, Spring 2027 (W6), is the reference. Where it is silent, the program's own page
 // (W1 MAC, W4 the MSc, W5 the PhD) and the admission page for all graduate programs (W2) fill the gap.
 // docs/programs.md lists the sources. A value no source states is marked "assumption".
 
@@ -33,7 +33,7 @@ const graduateLanguageRules = (c: ProgramConfig) => {
   // W2 also accepts Duolingo, but no source gives a minimum for these programs, so it stays off.
 };
 
-// The Master of Applied Computing. Sources are listed in docs/programs.md: the Graduate Calendar, Winter 2027 (W6) first.
+// The Master of Applied Computing. Sources are listed in docs/programs.md: the Graduate Calendar, Spring 2027 (W6) first.
 // Where it is silent: the Graduate Studies MAC page (W1), the admission page for all graduate programs (W2),
 // the Future Students MAC page (W3). Values no source states are marked "default", to confirm with a reviewer.
 export const MAC: ProgramConfig = {

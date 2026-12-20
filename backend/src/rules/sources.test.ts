@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { NEW_PROGRAM_CONFIG, readConfig } from "../config/program-config.js";
 import { MAC } from "../config/uwindsor-programs.js";
 import { MSC_CS, PHD_CS } from "../config/uwindsor-programs.js";
-import { NAME_CHECK } from "../config/uwindsor-sources.js";
+import { GRADUATE_CALENDAR, NAME_CHECK } from "../config/uwindsor-sources.js";
 import { evaluate } from "./evaluate.js";
 import { emptyFacts } from "./facts-schema.js";
 
@@ -28,6 +28,15 @@ for (const cfg of programs) {
     }
   });
 }
+
+// The calendar's label and link come from one record; they must name the same edition.
+test("sources: the calendar link opens the edition its label names", () => {
+  const file = `graduate_calendar_${GRADUATE_CALENDAR.edition.toLowerCase().replace(" ", "_")}`;
+  assert.ok(GRADUATE_CALENDAR.url.includes(file), `${GRADUATE_CALENDAR.url} is not ${GRADUATE_CALENDAR.edition}`);
+  const cited = programs.flatMap((cfg) => Object.values(cfg.sources).flat()).filter((s) => s.label.startsWith("Graduate Calendar"));
+  assert.ok(cited.length > 0);
+  for (const s of cited) assert.ok(s.label.includes(GRADUATE_CALENDAR.edition) && s.url!.startsWith(GRADUATE_CALENDAR.url), s.label);
+});
 
 test("sources: a program saved before sources existed reads with none, and a new program starts with none", () => {
   const saved = structuredClone(MAC) as Record<string, unknown>;

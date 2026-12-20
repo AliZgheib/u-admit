@@ -3,10 +3,23 @@ import type { Source } from "./program-config.js";
 // The University of Windsor pages behind the programs' settings, read 13 Dec 2026. Each check on the results
 // links to its source, so anyone can open the rule it applies. docs/programs.md lists the same sources with codes.
 
-const CALENDAR = "https://www.uwindsor.ca/secretariat/sites/uwindsor.ca.secretariat/files/graduate_calendar_winter_2027_0.pdf";
+// W6, the reference: the current Graduate Calendar, as the calendars page lists it. The PDF's address changes
+// when a new edition comes out and the old one is archived (Winter 2027 lost its "_0" then), so the calendars
+// page is the stable place to find it. Spring 2027 has the same text as Winter 2027 apart from the term name
+// (compared 20 Dec 2026), and every quote below was found on the same page.
+export const GRADUATE_CALENDAR = {
+  index: "https://www.uwindsor.ca/secretariat/282/undergraduate-and-graduate-calendars",
+  edition: "Spring 2027",
+  url: "https://www.uwindsor.ca/secretariat/sites/uwindsor.ca.secretariat/files/graduate_calendar_spring_2027.pdf",
+  verified: "2026-12-20",
+};
 
-// W6, the reference. The PDF's page numbers match the printed ones, so #page opens the quoted page.
-export const calendar = (page: number, quote: string): Source => ({ label: `Graduate Calendar, Winter 2027, p. ${page}`, url: `${CALENDAR}#page=${page}`, quote });
+// The PDF's page numbers match the printed ones, so #page opens the quoted page.
+export const calendar = (page: number, quote: string): Source => ({
+  label: `Graduate Calendar, ${GRADUATE_CALENDAR.edition}, p. ${page}`,
+  url: `${GRADUATE_CALENDAR.url}#page=${page}`,
+  quote,
+});
 
 const page = (label: string, url: string) => (quote: string | null = null): Source => ({ label, url, quote });
 

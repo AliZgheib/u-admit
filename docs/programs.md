@@ -2,7 +2,7 @@
 
 The graduate programs of the School of Computer Science at the University of Windsor: each admission requirement as the university publishes it, where it is published, and the setting on the **Programs** page that checks it. When no setting can express a requirement, the table says so and what the reviewer does instead.
 
-**The reference is the Graduate Calendar, Winter 2027 (W6).** It is the newest source and has every program in one file (team decision, 13 Dec 2026). Where the calendar states a rule, the calendar wins. Where it is silent, the rule comes from the source the calendar points to (the Senate's English policy) or from the program's own Graduate Studies page and the admission page for all graduate programs.
+**The reference is the current Graduate Calendar, Spring 2027 (W6).** It is the newest source and has every program in one file (team decision, 13 Dec 2026, on Winter 2027; moved to Spring 2027 on 20 Dec 2026, see [Calendar editions](#calendar-editions)). Where the calendar states a rule, the calendar wins. Where it is silent, the rule comes from the source the calendar points to (the Senate's English policy) or from the program's own Graduate Studies page and the admission page for all graduate programs.
 
 The settings are kept in code with their sources, in [uwindsor-programs.ts](../backend/src/config/uwindsor-programs.ts) (MAC is `MAC` there, like the other programs; Faculty of Science programs are in [uwindsor-science.ts](../backend/src/config/uwindsor-science.ts)). Each program also carries its sources ([uwindsor-sources.ts](../backend/src/config/uwindsor-sources.ts)): every check on the results has a **Source** line that opens the page and shows the words it quotes, and the program page lists them. Every quote was checked word for word against its page. The tests in [cs-programs.test.ts](../backend/src/rules/cs-programs.test.ts) show they give the expected results. To put them on the site, run `npm run programs:apply` in `backend` (see [Programs from code](../README.md#programs-from-code) in the README): it shows the changes first, then saves them the way the Programs page does.
 
@@ -15,14 +15,15 @@ The settings are kept in code with their sources, in [uwindsor-programs.ts](../b
 - [TOEFL's new score scale](#toefls-new-score-scale)
 - [How averages are computed](#how-averages-are-computed)
 - [What the settings cannot express](#what-the-settings-cannot-express)
+- [Calendar editions](#calendar-editions)
 
 ## Sources
 
-All read 13 Dec 2026 (W1 to W3 also on 12 Dec). No web page shows a "last updated" date. W1 and W2 are also the sources of the SRS.
+All read 13 Dec 2026 (W1 to W3 also on 12 Dec; W6 again on 20 Dec, in its Spring 2027 edition). No web page shows a "last updated" date. W1 and W2 are also the sources of the SRS.
 
 | Code | Source | Used for |
 |---|---|---|
-| W6 | [Graduate Calendar, Winter 2027](https://www.uwindsor.ca/secretariat/sites/uwindsor.ca.secretariat/files/graduate_calendar_winter_2027_0.pdf): Computer Science, pp. 257 to 263; PhD rules, p. 11; documents, p. 26 | **The reference** |
+| W6 | [Graduate Calendar, Spring 2027](https://www.uwindsor.ca/secretariat/sites/uwindsor.ca.secretariat/files/graduate_calendar_spring_2027.pdf): Computer Science, pp. 257 to 263; PhD rules, p. 11; documents, p. 26. The [calendars page](https://www.uwindsor.ca/secretariat/282/undergraduate-and-graduate-calendars) links the current edition and the earlier ones | **The reference** |
 | W1 | [Graduate Studies: Applied Computing (MAC)](https://www.uwindsor.ca/graduate-studies/305/applied-computing) | MAC rules the calendar does not state |
 | W2 | [Graduate Studies: admission requirements, all graduate programs](https://www.uwindsor.ca/graduate-studies/346/admission-requirements) | Test age, exemptions, references, PhD average |
 | W3 | [Future Students: Master of Applied Computing](https://www.future.uwindsor.ca/program/master-of-applied-computing/) | MAC's Duolingo minimum |
@@ -32,7 +33,7 @@ All read 13 Dec 2026 (W1 to W3 also on 12 Dec). No web page shows a "last update
 | S2 | [Academic Policy Committee, 17 Sep 2026](https://www.uwindsor.ca/secretariat/sites/uwindsor.ca.secretariat/files/apc260917a_september_17_2026_combined_apc_package_0.pdf), item 5.4: English policy, exemptions | The graduate exemption still uses W2's country list |
 | E1 | [ETS: TOEFL iBT score scale update](https://toeflaccess.ets.org/help/en/articles/11758616-toefl-ibt-score-scale-update-what-you-need-to-know) and [score comparison](https://www.ets.org/toefl/institutions/ibt/score-scale-update.html) | The 1 to 6 scale and its 0 to 120 comparison |
 
-S1 and S2 are meeting packages with items for approval. The Winter 2027 calendar already shows TOEFL 4.5, as S1 proposed.
+S1 and S2 are meeting packages with items for approval. The Winter 2027 calendar already showed TOEFL 4.5, as S1 proposed, and Spring 2027 keeps it.
 
 ## Summary
 
@@ -182,8 +183,19 @@ The result says "(computed)" and its note gives the number of courses and the me
 
 Ten Faculty of Science programs were added from each program's Graduate Studies page and the admission page for all graduate programs (W2): Biological Sciences, Chemistry and Biochemistry, Physics, Mathematics and Statistics and Environmental Science, each as an MSc and a PhD. Their settings and sources are in [uwindsor-science.ts](../backend/src/config/uwindsor-science.ts). Earth Sciences is left out: its page says admission is suspended from Fall 2026.
 
-- **The Graduate Calendar was not available on 16 Dec 2026.** Both `graduate_calendar_winter_2027_0.pdf` and `_1.pdf` returned "not found". Every Computer Science source that links to `_0.pdf` (W6) therefore opens a missing file until the calendar is back or its new link is known. The quotes were checked word for word on 13 Dec; they were not re-checked.
+- **The Graduate Calendar was not available on 16 Dec 2026.** Both `graduate_calendar_winter_2027_0.pdf` and `_1.pdf` returned "not found", so no value here was checked against it. The cause was a new edition: see [Calendar editions](#calendar-editions).
 - **Values these pages do not state are assumptions:** the degree and its length, the GPA equivalent of each average, the reference-letter count where no page gives one (2 for a master's, 3 for a PhD), and the accepted degree fields. Confirm them with each department.
 - **TOEFL iBT is 83 on these pages**, not the 92 the Computer Science programs use. No page gives a minimum for the 1 to 6 TOEFL scale or for Duolingo, so both are off.
 - **Physics MSc:** the page asks for 75% "in the last 2 years of full-time study". The tool checks the transcript's overall average against 75%.
 - **Demo data:** `npm run demo:seed -- --org <id> --write` adds made-up applications (created by "demo-seed"); `--clear --write` removes exactly those.
+
+## Calendar editions
+
+The university publishes a new Graduate Calendar each term. The [calendars page](https://www.uwindsor.ca/secretariat/282/undergraduate-and-graduate-calendars) links the current edition and lists the earlier ones under "Prior Graduate Calendars". When an edition is archived, its file can get a new address: Winter 2027 was `graduate_calendar_winter_2027_0.pdf` and became `graduate_calendar_winter_2027.pdf` when Spring 2027 came out (between 13 and 16 Dec 2026). The calendars page is therefore the stable place to find the calendar, and the edition and address the programs cite are kept in one place, `GRADUATE_CALENDAR` in [uwindsor-sources.ts](../backend/src/config/uwindsor-sources.ts).
+
+| Edition | Address | Checked | Result |
+|---|---|---|---|
+| Winter 2027 | `graduate_calendar_winter_2027_0.pdf`, now `graduate_calendar_winter_2027.pdf` | 13 Dec 2026 | Every quote matched word for word; made the reference |
+| Spring 2027 | `graduate_calendar_spring_2027.pdf` | 20 Dec 2026 | Same text as Winter 2027 on all 306 pages apart from the term name; all 13 calendar quotes on the same pages. Now the reference; no setting changed |
+
+To move to a new edition: find each calendar quote in it, on its page, then change `GRADUATE_CALENDAR` and run `npm run programs:apply` (the dry run lists only the new labels and links).
