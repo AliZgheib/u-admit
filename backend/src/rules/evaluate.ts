@@ -168,7 +168,7 @@ function averageRule(cfg: ProgramConfig, facts: Facts): RuleResult {
       : result({ ...base, status: "missing", value: "no average found" });
   }
   const value = avg.scale === "percent" ? `${avg.value}%${computed ? " (computed)" : ""}` : `GPA ${avg.value} of 4.0`;
-  const overallMet = avg.scale === "percent" ? avg.value >= cfg.average.minPercent : avg.value >= cfg.average.minGpa4;
+  const overallMet = avg.scale === "percent" ? avg.value > cfg.average.minPercent : avg.value >= cfg.average.minGpa4;
   if (overallMet) return result({ ...base, status: "met", value, notes: overallNotes });
   if (alt === null) return result({ ...base, status: "concern", value, notes: overallNotes });
   if (byLastN) return result({ ...base, status: "met", value: `${value}; ${lastText}`, notes: [`Met through ${span} (at least ${alt}%).`, ...overallNotes, ...lastNotes] });
