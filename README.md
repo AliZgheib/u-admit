@@ -60,7 +60,7 @@ Then, in two terminals:
 cd backend
 npm install
 npm run db:migrate   # creates the tables
-npm test             # rules engine and name matching tests
+npm test             # rules engine, name matching and demo seed date tests
 npm run dev          # http://localhost:4000
 ```
 
@@ -95,7 +95,7 @@ Run these in `backend`:
 
 | Command | What it checks |
 |---|---|
-| `npm test` | the rules engine, intake parsing and name matching (`src/rules/*.test.ts` and `src/names.test.ts`) |
+| `npm test` | the rules engine, intake parsing, name matching and the demo seed dates (`src/rules/*.test.ts`, `src/names.test.ts` and `src/scripts/*.test.ts`) |
 | `npm run test:scope` | that one university cannot see another's records. It runs against the database in `DATABASE_URL`, adds rows for two test organizations and deletes them afterwards |
 | `npm run typecheck` | TypeScript types |
 

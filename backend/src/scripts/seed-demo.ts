@@ -4,6 +4,7 @@ import { inArray } from "drizzle-orm";
 import { getDb } from "../db/client.js";
 import { applications, auditLog, decisions, evaluations, reviewerFeedback } from "../db/schema.js";
 import { orgPrograms } from "../scope.js";
+import { DAY, creationWindow, termStart } from "./seed-dates.js";
 import { evaluate } from "../rules/evaluate.js";
 import type { ProgramConfig, TestKey } from "../config/program-config.js";
 import type { Course, EnglishResult, Facts } from "../rules/types.js";
@@ -60,12 +61,6 @@ const disciplineOf = (name: string): Discipline => (Object.keys(DISCIPLINES) as 
 const programWeight = (name: string) => (/Applied Computing/.test(name) ? 20 : /Computer Science/.test(name) ? (/PhD/.test(name) ? 6 : 11) : /PhD/.test(name) ? 3 : 5);
 
 const INTAKES: [string, number][] = [["Summer 2026", 7], ["Fall 2026", 14], ["Winter 2027", 16], ["Summer 2027", 12], ["Fall 2027", 18], ["Winter 2028", 6], ["Summer 2028", 4], ["Fall 2028", 3]];
-const TERM_MONTH = { Winter: 0, Summer: 4, Fall: 8 } as const;
-const termStart = (intake: string) => {
-  const [term, year] = intake.split(" ");
-  return new Date(Date.UTC(Number(year), TERM_MONTH[term as keyof typeof TERM_MONTH], 1));
-};
-const DAY = 86400000;
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * DAY);
 const dateOnly = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -212,9 +207,8 @@ async function main() {
     const intake = weighted(INTAKES);
     const status = statusFor(intake, now);
     const start = termStart(intake);
-    const from = new Date(Math.max(addDays(start, -240).getTime(), Date.UTC(2026, 2, 1)));
-    const to = new Date(Math.min(addDays(now, -1).getTime(), addDays(start, -20).getTime()));
-    const created = new Date(from.getTime() + rnd() * Math.max(DAY, to.getTime() - from.getTime()));
+    const { from, to } = creationWindow(start, now);
+    const created = new Date(from + rnd() * Math.max(DAY, to - from));
     const facts = makeFacts(prog.config, prog.name, intake, status, now);
     const id = randomUUID();
     let touched = created;
