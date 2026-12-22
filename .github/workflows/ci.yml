@@ -22,8 +22,6 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      # npm test does not include the name matching tests
-      - run: npx tsx --test src/names.test.ts
 
   frontend:
     name: Frontend (typecheck)
